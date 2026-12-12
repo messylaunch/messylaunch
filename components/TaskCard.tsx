@@ -1,4 +1,5 @@
-import { reviewTask, submitTask, reopenTask } from "@/lib/actions";
+import Link from "next/link";
+import { reviewTask, submitTask, reopenTask, toggleLessonComplete } from "@/lib/actions";
 import { TASK_STATUS, fmtDate, isOverdue } from "@/lib/meta";
 
 export type TaskLike = {
@@ -11,9 +12,24 @@ export type TaskLike = {
   submissionNote: string | null;
 };
 
+// "Watch first" course videos picked for a task. `done` comes from the
+// client's lesson progress, so a video watched anywhere shows checked here.
+export type WatchItem = { lessonId: string; title: string; done: boolean };
+
 // perspective: who is looking at this card — "ADMIN" (you) or "CLIENT".
 // You submit tasks assigned to you; the other side reviews what you submitted.
-export function TaskCard({ task, perspective }: { task: TaskLike; perspective: "ADMIN" | "CLIENT" }) {
+export function TaskCard({
+  task,
+  perspective,
+  watch = [],
+  clientId,
+}: {
+  task: TaskLike;
+  perspective: "ADMIN" | "CLIENT";
+  watch?: WatchItem[];
+  clientId?: string;
+}) {
+  const watched = watch.filter((w) => w.done).length;
   const mine = task.assignedTo === perspective;
   const canSubmit = mine && (task.status === "OPEN" || task.status === "CHANGES_REQUESTED");
   const canReview = !mine && task.status === "SUBMITTED";
@@ -40,6 +56,45 @@ export function TaskCard({ task, perspective }: { task: TaskLike; perspective: "
       </div>
       <p className="font-medium text-ink">{task.title}</p>
       {task.details && <p className="text-sm text-sub">{task.details}</p>}
+      {watch.length > 0 && (
+        <div className="rounded-lg border border-dashed border-line bg-card2/60 px-3 py-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-faint">
+            📺 Watch first · {watched}/{watch.length}
+          </p>
+          <ul className="mt-1.5 space-y-1">
+            {watch.map((w) => (
+              <li key={w.lessonId} className="flex items-center gap-2 text-sm">
+                {clientId ? (
+                  <form action={toggleLessonComplete}>
+                    <input type="hidden" name="lessonId" value={w.lessonId} />
+                    <input type="hidden" name="clientId" value={clientId} />
+                    <button
+                      aria-label={w.done ? `Mark ${w.title} as not watched` : `Mark ${w.title} as watched`}
+                      className={`grid h-5 w-5 place-items-center rounded border text-xs ${
+                        w.done ? "border-ok bg-ok/20 text-ok" : "border-line text-transparent hover:border-ok/60"
+                      }`}
+                    >
+                      ✓
+                    </button>
+                  </form>
+                ) : (
+                  <span className={w.done ? "text-ok" : "text-faint"}>{w.done ? "✓" : "○"}</span>
+                )}
+                {clientId && perspective === "CLIENT" ? (
+                  <Link
+                    href={`/portal/${clientId}/lessons/${w.lessonId}`}
+                    className={`hover:underline ${w.done ? "text-faint line-through" : "text-ink"}`}
+                  >
+                    {w.title}
+                  </Link>
+                ) : (
+                  <span className={w.done ? "text-faint line-through" : "text-ink"}>{w.title}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {task.submissionNote && (
         <p className="text-sm rounded-lg bg-card2 border border-line px-3 py-2 text-sub">
           <span className="text-faint">Turned in:</span> {task.submissionNote}

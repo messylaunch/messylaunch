@@ -8,7 +8,9 @@ import { Thread } from "@/components/Thread";
 import { ProjectPulse } from "@/components/ProjectPulse";
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { BriefButton } from "@/components/BriefButton";
-import { createTask } from "@/lib/actions";
+import { LessonPicker } from "@/components/LessonPicker";
+import { createTask, addLessonsToProject } from "@/lib/actions";
+import { getLessonProgress, viewItem, loadProject } from "@/lib/progress";
 import { requireAdmin } from "@/lib/auth";
 import { PROJECT_STATUS, fmtDate } from "@/lib/meta";
 
@@ -17,16 +19,26 @@ export const dynamic = "force-dynamic";
 export default async function ProjectDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const admin = await requireAdmin();
-  const project = await db.project.findUnique({
-    where: { slug },
-    include: {
-      business: { include: { client: { include: { user: true } } } },
-      sections: { orderBy: { order: "asc" }, include: { items: { orderBy: { order: "asc" } } } },
-      tasks: { orderBy: [{ status: "asc" }, { dueDate: "asc" }] },
-      messages: { orderBy: { createdAt: "asc" }, include: { author: true } },
-    },
-  });
+  const project = await loadProject(slug);
   if (!project) notFound();
+  const clientId = project.business.clientId;
+  const [done, courses] = await Promise.all([
+    getLessonProgress(clientId),
+    db.course.findMany({
+      orderBy: { title: "asc" },
+      select: {
+        id: true,
+        title: true,
+        modules: {
+          orderBy: { order: "asc" },
+          select: { id: true, title: true, lessons: { orderBy: { order: "asc" }, select: { id: true, title: true, bunnyVideoId: true } } },
+        },
+      },
+    }),
+  ]);
+  const sections = project.sections.map((s) => ({ ...s, items: s.items.map((it) => viewItem(it, done)) }));
+  const watchFor = (t: (typeof project.tasks)[number]) =>
+    t.lessons.map((tl) => ({ lessonId: tl.lessonId, title: tl.lesson.title, done: done.has(tl.lessonId) }));
   const status = PROJECT_STATUS[project.status] ?? PROJECT_STATUS.ACTIVE;
   const clientTasks = project.tasks.filter((t) => t.assignedTo === "CLIENT");
   const adminTasks = project.tasks.filter((t) => t.assignedTo === "ADMIN");
@@ -50,7 +62,7 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
         {project.description && <p className="mt-3 max-w-3xl text-sub">{project.description}</p>}
       </div>
 
-      <ProjectPulse tasks={project.tasks} items={project.sections.flatMap((s) => s.items)} />
+      <ProjectPulse tasks={project.tasks} items={sections.flatMap((s) => s.items)} />
       <BriefButton slug={project.slug} />
 
       <div className="grid gap-8 lg:grid-cols-2">
@@ -60,7 +72,7 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
             <h2 className="mb-3 text-lg font-bold text-ink">📤 Client owes ({clientTasks.length})</h2>
             <div className="space-y-3">
               {clientTasks.map((t) => (
-                <TaskCard key={t.id} task={t} perspective="ADMIN" />
+                <TaskCard key={t.id} task={t} perspective="ADMIN" watch={watchFor(t)} clientId={clientId} />
               ))}
               {clientTasks.length === 0 && <p className="text-sm text-faint">Nothing requested from the client yet.</p>}
             </div>
@@ -70,7 +82,7 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
             <h2 className="mb-3 text-lg font-bold text-ink">🔧 You owe ({adminTasks.length})</h2>
             <div className="space-y-3">
               {adminTasks.map((t) => (
-                <TaskCard key={t.id} task={t} perspective="ADMIN" />
+                <TaskCard key={t.id} task={t} perspective="ADMIN" watch={watchFor(t)} clientId={clientId} />
               ))}
               {adminTasks.length === 0 && <p className="text-sm text-faint">You don&apos;t owe anything here yet.</p>}
             </div>
@@ -92,6 +104,7 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
                 placeholder="Details (optional)"
                 className="w-full rounded-lg border border-line bg-card2 px-3 py-2 text-sm placeholder:text-faint focus:border-accent focus:outline-none"
               />
+              <LessonPicker courses={courses} label="📺 Watch first (optional): pick course videos for this task" watched={done} />
               <div className="flex flex-wrap items-center gap-3">
                 <select
                   name="assignedTo"
@@ -122,7 +135,32 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
 
       <section>
         <h2 className="mb-3 text-lg font-bold text-ink">📚 Project content</h2>
-        <Curriculum sections={project.sections} completable />
+        <Curriculum sections={sections} completable clientId={clientId} />
+        {project.sections.length > 0 && (
+          <form action={addLessonsToProject} className="card mt-4 space-y-3 p-5">
+            <h3 className="font-bold text-ink">+ Pull in course videos</h3>
+            <p className="text-sm text-faint">
+              Pick just the videos this project needs. They stay synced with the course: if{" "}
+              {project.business.client.user.name.split(" ")[0]} already watched one, it shows up checked off.
+            </p>
+            <LessonPicker courses={courses} watched={done} />
+            <div className="flex flex-wrap items-center gap-3">
+              <select
+                name="sectionId"
+                className="rounded-lg border border-line bg-card2 px-3 py-2 text-sm focus:border-accent focus:outline-none"
+              >
+                {project.sections.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    Add to: {s.title}
+                  </option>
+                ))}
+              </select>
+              <button className="ml-auto rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:brightness-110">
+                Add videos
+              </button>
+            </div>
+          </form>
+        )}
       </section>
 
       <section>

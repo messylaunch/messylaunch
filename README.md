@@ -47,6 +47,13 @@ The app is installable (manifest + service worker + icons). Every project event 
 
 - **Course** = premade, one goal, start whenever, paced to a 1/2/4/8-week time frame. One big folder → module folders → lessons inside.
 - **Project** = built together for one business. Same section/item structure, but with a live thread and tasks that flow **both directions** — "send me 5 photos" (client owes) and "QR code business card" (you owe) — each with a due date and a submit → approve / request-changes loop.
+- **Watch once, counts everywhere.** In Mission Control you can pull just the course videos a project needs ("+ Pull in course videos") and pick "watch first" videos for any task. A client's watched videos live in one place (`LessonProgress`), so a video watched in the course, a project, or a task shows checked off in all of them. Each video also has its own portal page at `/portal/[clientId]/lessons/[lessonId]`.
+
+## Public site & funnels
+
+- The marketing site (home, `/niches`, niche profiles, example case studies, `/work`, `/inside`) is static and needs no database.
+- **Edit the words and numbers in `lib/content.ts`.** Niches, example case studies, funnel copy, the offer, and the sample results (`HIGHLIGHTS`). Flip `HIGHLIGHTS_ARE_REAL` to `true` once those are real client numbers, and the "sample numbers" labels go away. Illustrations are the `ART` links at the bottom of the same file.
+- **Funnel links to share:** `/go/[niche]` (apply) and `/go/[niche]/checklist` (free checklist lead magnet), for example `/go/food-trucks`. Both save a Lead (tagged with where it came from) and push to GoHighLevel when it's set up.
 
 ## Sample data
 
@@ -56,7 +63,7 @@ Seeded via `prisma/seed.ts`: 5 niches, 5 client businesses (including **Better M
 
 Next.js (App Router) · Prisma + PostgreSQL · Tailwind CSS · Anthropic API · Bunny.net Stream
 
-**Deploying to Vercel:** import the repo, add `DATABASE_URL` (a hosted Postgres, e.g. Vercel Postgres or Neon) plus any optional keys from `.env.example`, then run `npx prisma db push` and `npm run seed` once against that database from your machine.
+**Deploying to Vercel:** import the repo, add `DATABASE_URL` (a hosted Postgres, e.g. Vercel Postgres or Neon) plus any optional keys from `.env.example`, then run `npx prisma db push` and `npm run seed` once against that database from your machine. After a schema change, run `npx prisma db push` against it again (the portal keeps working without it, but course progress won't save until you do).
 
 ## Auth
 

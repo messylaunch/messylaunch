@@ -32,7 +32,13 @@ async function main() {
     ["/", 200],
     ["/niches", 200],
     ["/niches/coatings-trades", 200],
+    ["/niches/coatings-trades/garage-floor-epoxy", 200],
+    ["/niches/barbershops", 308], // old niche URL redirects
     ["/work", 200],
+    ["/inside", 200],
+    ["/go/food-trucks", 200],
+    ["/go/food-trucks/checklist", 200],
+    ["/go/not-a-niche", 404],
     ["/login", 200],
     ["/manifest.webmanifest", 200],
     ["/sw.js", 200],
@@ -46,6 +52,7 @@ async function main() {
     ["/admin/projects/better-man-website-build", 307],
     ["/admin/clients", 307],
     ["/admin/ai", 307],
+    ["/portal/anyone/lessons/anything", 307],
   ];
 
   let failed = 0;

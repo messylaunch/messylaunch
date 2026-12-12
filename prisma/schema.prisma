@@ -32,8 +32,9 @@ model Client {
   phone  String?
   notes  String? // private admin notes about where this client is in their journey
 
-  businesses  Business[]
-  enrollments Enrollment[]
+  businesses     Business[]
+  enrollments    Enrollment[]
+  lessonProgress LessonProgress[]
 }
 
 // ---------- Niches & Businesses (also the front-end portfolio) ----------
@@ -174,6 +175,26 @@ model Lesson {
   content      String? // markdown-ish body: instructions, questions, prompts
   bunnyVideoId String? // Bunny.net Stream video GUID — rendered via iframe.mediadelivery.net
   order        Int     @default(0)
+
+  progress     LessonProgress[]
+  projectItems ProjectItem[]
+  tasks        TaskLesson[]
+}
+
+// "Watch once, counts everywhere": one row per client per lesson. A lesson
+// pulled into a project (ProjectItem.lessonId) or attached to a task
+// (TaskLesson) reads its checkmark from here, so it shows done in the course,
+// every project, and every task at the same time.
+model LessonProgress {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completedAt DateTime @default(now())
+
+  @@unique([clientId, lessonId])
+  @@index([lessonId])
 }
 
 model Enrollment {
@@ -227,6 +248,10 @@ model ProjectItem {
   bunnyVideoId String?
   order        Int            @default(0)
   completedAt  DateTime? // projects have one client, so completion lives on the item
+  // When set, this item is a course video pulled into the project. Its
+  // checkmark comes from LessonProgress instead of completedAt.
+  lessonId     String?
+  lesson       Lesson?        @relation(fields: [lessonId], references: [id], onDelete: SetNull)
 }
 
 // A task/request that flows either direction.
@@ -244,6 +269,18 @@ model Task {
   submissionNote String?   // what was turned in / a link to it
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+
+  lessons TaskLesson[] // "watch first" course videos picked for this task
+}
+
+model TaskLesson {
+  taskId   String
+  task     Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  lessonId String
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  order    Int    @default(0)
+
+  @@id([taskId, lessonId])
 }
 
 // The back-and-forth thread on a project

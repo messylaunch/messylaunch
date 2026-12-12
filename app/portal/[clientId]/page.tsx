@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { Avatar } from "@/components/Avatar";
 import { PROJECT_STATUS, fmtDate } from "@/lib/meta";
+import { getLessonProgress, percent } from "@/lib/progress";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +15,11 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
     include: {
       user: true,
       businesses: { include: { projects: { include: { tasks: true } } } },
-      enrollments: { include: { course: { include: { modules: { include: { _count: { select: { lessons: true } } } } } } } },
+      enrollments: { include: { course: { include: { modules: { include: { lessons: { select: { id: true } } } } } } } },
     },
   });
   if (!client) notFound();
+  const done = await getLessonProgress(clientId);
 
   const projects = client.businesses.flatMap((b) => b.projects.map((p) => ({ ...p, business: b })));
   const owedByMe = projects.flatMap((p) =>
@@ -81,7 +83,11 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
       <section className="mt-10">
         <h2 className="mb-4 font-display text-xl font-bold text-ink">🎓 Your courses</h2>
         <div className="space-y-4">
-          {client.enrollments.map((e) => (
+          {client.enrollments.map((e) => {
+            const ids = e.course.modules.flatMap((m) => m.lessons.map((l) => l.id));
+            const watched = ids.filter((id) => done.has(id)).length;
+            const pct = percent(watched, ids.length);
+            return (
             <Link
               key={e.id}
               href={`/portal/${client.id}/courses/${e.course.slug}`}
@@ -90,11 +96,19 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
               <p className="font-bold text-ink">{e.course.title}</p>
               <p className="mt-1 text-xs text-faint">
                 {e.course.durationWeeks}-week pace · {e.course.modules.length} modules ·{" "}
-                {e.course.modules.reduce((n, m) => n + m._count.lessons, 0)} lessons · started{" "}
-                {new Date(e.startedAt).toLocaleDateString()}
+                {ids.length} lessons · started {new Date(e.startedAt).toLocaleDateString()}
               </p>
+              <div className="mt-3 flex items-center gap-3">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-card2">
+                  <div className="h-full rounded-full bg-ok" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="font-mono text-xs text-sub">
+                  {watched}/{ids.length} · {pct}%
+                </span>
+              </div>
             </Link>
-          ))}
+            );
+          })}
           {client.enrollments.length === 0 && <p className="text-sm text-faint">No courses yet.</p>}
         </div>
       </section>

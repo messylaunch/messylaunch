@@ -1,86 +1,69 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { db } from "@/lib/db";
-import { SiteNav, SiteFooter } from "@/components/SiteNav";
+import type { Metadata } from "next";
+import { PublicShell, SampleFlag } from "@/components/PublicShell";
+import { Reveal } from "@/components/Reveal";
+import { CaseCard } from "@/components/CaseCard";
+import { Underline } from "@/components/Sketch";
+import { NICHES } from "@/lib/content";
 
-export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "Case studies · Messy Launch",
+  description: "Example Messy Launches for every kind of business we work with.",
+};
 
-export default async function WorkPage() {
-  const businesses = await db.business
-    .findMany({ where: { isPublished: true }, include: { niche: true, client: { include: { user: true } } } })
-    .catch(() => []);
-
+export default function WorkPage() {
   return (
-    <>
-      <SiteNav />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-16">
-        <h1 className="font-display text-4xl font-black text-ink">Launches 🚀</h1>
-        <p className="mt-3 max-w-2xl text-sub">
-          Real businesses, real messy starts, real first wins. This is what the Messy Launch looks like — and their
-          time to shine.
-        </p>
-        <div className="mt-10 space-y-6">
-          {businesses.map((b) => (
-            <article
-              key={b.id}
-              id={b.slug}
-              className="scroll-mt-24 card p-7"
-            >
-              <div className="flex flex-wrap items-center gap-4">
-                {b.logoUrl && <img src={b.logoUrl} alt={b.name} className="h-14 w-14 rounded-2xl" />}
-                <div>
-                  <h2 className="font-display text-xl font-bold text-ink">{b.name}</h2>
-                  <p className="text-sm text-faint">{b.location}</p>
-                </div>
-                {b.niche && (
-                  <Link
-                    href={`/niches/${b.niche.slug}`}
-                    className="ml-auto rounded-full border border-line bg-card2 px-3 py-1 text-xs text-sub hover:border-accent/50"
-                  >
-                    {b.niche.emoji} {b.niche.name}
-                  </Link>
-                )}
-              </div>
-              {b.story && <p className="mt-4 text-sm leading-relaxed text-sub">{b.story}</p>}
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {b.firstWin && (
-                  <div className="rounded-xl border border-ok/20 bg-ok/5 p-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-ok">First win 🏆</p>
-                    <p className="mt-2 text-sm text-sub">{b.firstWin}</p>
-                  </div>
-                )}
-                {b.currentState && (
-                  <div className="rounded-xl border border-accent/20 bg-accent/5 p-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-accent">Now 🚀</p>
-                    <p className="mt-2 text-sm text-sub">{b.currentState}</p>
-                  </div>
-                )}
-              </div>
-              {b.services && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {b.services.split(",").map((s) => (
-                    <span key={s} className="rounded-full border border-line bg-card2 px-3 py-1 text-xs text-sub">
-                      {s.trim()}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {b.founderBio && (
-                <div className="mt-5 flex items-start gap-3 border-t border-line pt-5">
-                  {b.founderPhotoUrl && (
-                    <img src={b.founderPhotoUrl} alt={b.founderName ?? ""} className="h-10 w-10 shrink-0 rounded-full object-cover" />
-                  )}
-                  <div>
-                    {b.founderName && <p className="text-xs font-bold uppercase tracking-wider text-faint">{b.founderName}</p>}
-                    <p className="mt-1 text-sm italic leading-relaxed text-sub">&ldquo;{b.founderBio}&rdquo;</p>
-                  </div>
-                </div>
-              )}
-            </article>
-          ))}
+    <PublicShell>
+      <section className="paper-ruled">
+        <div className="mx-auto max-w-6xl px-6 py-16">
+          <Reveal>
+            <p className="hand text-2xl text-blue">real plans for real kinds of businesses 📓</p>
+            <h1 className="mt-2 font-display text-5xl font-extrabold tracking-tight">
+              <span className="relative inline-block">
+                Case studies
+                <Underline className="absolute -bottom-2 left-0 h-4 w-full" />
+              </span>
+            </h1>
+            <p className="mt-5 max-w-2xl text-lg text-sub">
+              Week-by-week examples of what a Messy Launch looks like, from detailers to dealerships. Jump to your
+              world below.
+            </p>
+            <div className="mt-4">
+              <SampleFlag>Illustrative examples while real launches get written up</SampleFlag>
+            </div>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {NICHES.map((n) => (
+                <a key={n.slug} href={`#${n.slug}`} className="chip !text-sm hover:border-ink/60">
+                  {n.emoji} {n.short}
+                </a>
+              ))}
+            </div>
+          </Reveal>
         </div>
-      </main>
-      <SiteFooter />
-    </>
+      </section>
+      <div className="mx-auto max-w-6xl space-y-16 px-6 py-16">
+        {NICHES.map((n) => (
+          <section key={n.slug} id={n.slug} className="scroll-mt-24">
+            <Reveal>
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <h2 className="font-display text-3xl font-extrabold">
+                  {n.emoji} {n.name}
+                </h2>
+                <Link href={`/niches/${n.slug}`} className="hand text-xl text-accent">
+                  see the {n.short.toLowerCase()} profile →
+                </Link>
+              </div>
+            </Reveal>
+            <div className="mt-6 grid gap-6 md:grid-cols-2">
+              {n.cases.map((cs, i) => (
+                <Reveal key={cs.slug} delay={i * 100}>
+                  <CaseCard niche={n} cs={cs} i={i} />
+                </Reveal>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </PublicShell>
   );
 }

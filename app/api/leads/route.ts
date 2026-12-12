@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
   const stage = String(data.stage ?? "");
   const messy = Array.isArray(data.messy) ? (data.messy as string[]).slice(0, 5) : [];
   const goal = String(data.goal ?? "").trim();
+  const source = String(data.source ?? "start").trim().slice(0, 80);
 
   if (!name || !email || !businessName) {
     return NextResponse.json({ error: "name, email, and business name are required" }, { status: 400 });
@@ -40,7 +41,8 @@ export async function POST(req: NextRequest) {
         email,
         phone: phone || null,
         businessName,
-        description: description || null,
+        // where they came from rides along in the description (e.g. "via funnel:food-trucks:apply")
+        description: [description, source && source !== "start" ? `via ${source}` : ""].filter(Boolean).join(" · ") || null,
         stage,
         messy: messy.length ? messy.join(",") : null,
         goal: goal || null,
@@ -72,7 +74,7 @@ export async function POST(req: NextRequest) {
       email,
       phone: phone || undefined,
       companyName: businessName,
-      tags: ["messy-launch-lead", `stage-${stage.toLowerCase()}`],
+      tags: ["messy-launch-lead", `stage-${stage.toLowerCase()}`, ...(source.startsWith("funnel:") ? [source.replace(/:/g, "-")] : [])],
       customFields: leadCustomFields({ businessName, stage, messy: messy.join(","), goal }),
     });
   }

@@ -58,6 +58,8 @@ export async function createTask(formData: FormData) {
   if (!title) return;
   const assignedTo = String(formData.get("assignedTo") ?? "CLIENT");
   const dueDateRaw = String(formData.get("dueDate") ?? "");
+  // "Watch first": course videos picked for this task (checkbox list)
+  const lessonIds = [...new Set(formData.getAll("lessonIds").map(String).filter(Boolean))];
   await db.task.create({
     data: {
       projectId,
@@ -65,6 +67,7 @@ export async function createTask(formData: FormData) {
       details: String(formData.get("details") ?? "") || null,
       assignedTo,
       dueDate: dueDateRaw ? new Date(dueDateRaw) : null,
+      lessons: lessonIds.length ? { create: lessonIds.map((lessonId, order) => ({ lessonId, order })) } : undefined,
     },
   });
 
@@ -146,11 +149,78 @@ export async function toggleItemComplete(formData: FormData) {
   const id = String(formData.get("itemId"));
   const item = await db.projectItem.findUnique({ where: { id }, include: { section: true } });
   if (!item) return;
-  await requireParticipant(item.section.projectId);
-  await db.projectItem.update({
-    data: { completedAt: item.completedAt ? null : new Date() },
-    where: { id },
+  const { parties } = await requireParticipant(item.section.projectId);
+  if (item.lessonId) {
+    // a course video: the checkmark lives on the client's lesson progress
+    await flipLesson(parties.project.business.clientId, item.lessonId);
+  } else {
+    await db.projectItem.update({
+      data: { completedAt: item.completedAt ? null : new Date() },
+      where: { id },
+    });
+  }
+  revalidateAll();
+}
+
+// --- Course videos: watch once, counts everywhere ---
+
+async function flipLesson(clientId: string, lessonId: string, want?: boolean) {
+  const existing = await db.lessonProgress.findUnique({ where: { clientId_lessonId: { clientId, lessonId } } });
+  const target = want ?? !existing;
+  if (target && !existing) await db.lessonProgress.create({ data: { clientId, lessonId } });
+  if (!target && existing) await db.lessonProgress.delete({ where: { id: existing.id } });
+}
+
+// Can this client see this lesson? Enrolled in its course, or it was pulled
+// into one of their projects or tasks.
+async function clientCanSeeLesson(clientId: string, lessonId: string) {
+  const lesson = await db.lesson.findUnique({
+    where: { id: lessonId },
+    include: {
+      module: { include: { course: { include: { enrollments: { where: { clientId } } } } } },
+      projectItems: { where: { section: { project: { business: { clientId } } } }, take: 1 },
+      tasks: { where: { task: { project: { business: { clientId } } } }, take: 1 },
+    },
   });
+  if (!lesson) return false;
+  return lesson.module.course.enrollments.length > 0 || lesson.projectItems.length > 0 || lesson.tasks.length > 0;
+}
+
+// Marks a course video watched (or not) for a client. Clients can only mark
+// their own; the admin can mark for any client.
+export async function toggleLessonComplete(formData: FormData) {
+  const user = await currentUser();
+  const lessonId = String(formData.get("lessonId"));
+  const clientId = String(formData.get("clientId"));
+  const wantRaw = formData.get("done");
+  const want = wantRaw === null ? undefined : String(wantRaw) === "1";
+  if (user.role !== "ADMIN" && user.client?.id !== clientId) redirect("/portal");
+  if (!(await clientCanSeeLesson(clientId, lessonId))) return;
+  await flipLesson(clientId, lessonId, want);
+  revalidateAll();
+}
+
+// Admin: pull course videos into a project section. They stay linked to the
+// course, so progress is shared.
+export async function addLessonsToProject(formData: FormData) {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+  const sectionId = String(formData.get("sectionId"));
+  const lessonIds = [...new Set(formData.getAll("lessonIds").map(String).filter(Boolean))];
+  if (!lessonIds.length) return;
+  const section = await db.projectSection.findUnique({ where: { id: sectionId }, include: { items: true } });
+  if (!section) return;
+  const already = new Set(section.items.map((i) => i.lessonId).filter(Boolean));
+  const lessons = await db.lesson.findMany({ where: { id: { in: lessonIds.filter((id) => !already.has(id)) } } });
+  const byId = new Map(lessons.map((l) => [l.id, l]));
+  let order = section.items.reduce((m, i) => Math.max(m, i.order), 0);
+  for (const id of lessonIds) {
+    const l = byId.get(id);
+    if (!l) continue;
+    await db.projectItem.create({
+      data: { sectionId, lessonId: l.id, title: l.title, type: l.type, order: ++order },
+    });
+  }
   revalidateAll();
 }
 

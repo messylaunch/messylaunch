@@ -49,6 +49,7 @@ A change is done when: `npm run lint` clean, `npm run build` green, `node script
 ## Known debt (don't "discover" these again)
 
 1. No tests beyond the smoke script (it does assert auth walls + anonymous API rejections).
-2. Course lessons have no per-client completion (needs a join table keyed on enrollment).
+2. ~~Course lessons have no per-client completion~~ Done: `LessonProgress` (client × lesson) is the one source of truth; `ProjectItem.lessonId` and `TaskLesson` link course videos into projects/tasks. Read it through `lib/progress.ts` (`loadProject`, `viewItem`, `getLessonProgress`), which also falls back safely if the hosted DB hasn't been pushed yet.
+5. Public-site content lives in `lib/content.ts`, not the DB. Case studies there are illustrative and must stay labeled that way until they're real.
 3. Bunny upload is API-only; no upload UI in admin yet.
 4. Login emails need `RESEND_API_KEY` configured before production — until then dev quick-login is active.

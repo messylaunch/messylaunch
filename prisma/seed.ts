@@ -6,6 +6,8 @@ const days = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
 
 async function main() {
   // wipe in dependency order
+  await db.taskLesson.deleteMany();
+  await db.lessonProgress.deleteMany();
   await db.message.deleteMany();
   await db.task.deleteMany();
   await db.projectItem.deleteMany();
@@ -948,6 +950,33 @@ async function main() {
       },
     ],
   });
+
+  // ---------- Watch once, counts everywhere (demo) ----------
+  // Pull two Framework videos into Marcus's Website Build, pick "watch first"
+  // videos for his photo task, and mark one watched — it then shows checked off
+  // in the course, the project, and the task at the same time.
+  const fwLessons = await db.lesson.findMany({
+    where: { module: { courseId: framework.id } },
+    orderBy: [{ module: { order: "asc" } }, { order: "asc" }],
+  });
+  const brandSection = await db.projectSection.findFirst({ where: { projectId: websiteBuild.id, title: "Brand & Content" } });
+  const photoTask = await db.task.findFirst({ where: { projectId: websiteBuild.id, title: "Send 5 photos of recent jobs" } });
+  const [l1, l2, l3] = [fwLessons[0], fwLessons[3] ?? fwLessons[1], fwLessons[6] ?? fwLessons[2]];
+  if (brandSection && l2 && l3) {
+    for (const [i, l] of [l2, l3].entries()) {
+      await db.projectItem.create({ data: { sectionId: brandSection.id, lessonId: l.id, title: l.title, type: l.type, order: 10 + i } });
+    }
+  }
+  if (photoTask && l1 && l2) {
+    await db.taskLesson.createMany({
+      data: [
+        { taskId: photoTask.id, lessonId: l1.id, order: 0 },
+        { taskId: photoTask.id, lessonId: l2.id, order: 1 },
+      ],
+    });
+  }
+  if (l1) await db.lessonProgress.create({ data: { clientId: marcus.id, lessonId: l1.id } });
+  if (l2) await db.lessonProgress.create({ data: { clientId: marcus.id, lessonId: l2.id } });
 
   console.log("Seeded ✔");
   console.log(`  Users: ${await db.user.count()}  Businesses: ${await db.business.count()}  Niches: ${await db.niche.count()}`);

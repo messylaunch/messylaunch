@@ -1,13 +1,13 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { db } from "@/lib/db";
 import { Curriculum } from "@/components/Curriculum";
 import { TaskCard } from "@/components/TaskCard";
 import { Thread } from "@/components/Thread";
 import { ProjectPulse } from "@/components/ProjectPulse";
 import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/meta";
+import { getLessonProgress, viewItem, loadProject } from "@/lib/progress";
 
 export const dynamic = "force-dynamic";
 
@@ -17,18 +17,14 @@ export default async function PortalProject({
   params: Promise<{ clientId: string; slug: string }>;
 }) {
   const { clientId, slug } = await params;
-  const project = await db.project.findUnique({
-    where: { slug },
-    include: {
-      business: { include: { client: { include: { user: true } } } },
-      sections: { orderBy: { order: "asc" }, include: { items: { orderBy: { order: "asc" } } } },
-      tasks: { orderBy: [{ status: "asc" }, { dueDate: "asc" }] },
-      messages: { orderBy: { createdAt: "asc" }, include: { author: true } },
-    },
-  });
+  const project = await loadProject(slug);
   // only this client's own projects render here (layout enforces who can be clientId)
   if (!project || project.business.clientId !== clientId) notFound();
   const viewer = await requireUser(); // the session user: the client, or the admin viewing as them
+  const done = await getLessonProgress(clientId);
+  const sections = project.sections.map((s) => ({ ...s, items: s.items.map((it) => viewItem(it, done)) }));
+  const watchFor = (t: (typeof project.tasks)[number]) =>
+    t.lessons.map((tl) => ({ lessonId: tl.lessonId, title: tl.lesson.title, done: done.has(tl.lessonId) }));
 
   const yourTasks = project.tasks.filter((t) => t.assignedTo === "CLIENT");
   const michaelsTasks = project.tasks.filter((t) => t.assignedTo === "ADMIN");
@@ -51,7 +47,7 @@ export default async function PortalProject({
         {project.description && <p className="mt-3 max-w-3xl text-sub">{project.description}</p>}
       </div>
 
-      <ProjectPulse tasks={project.tasks} items={project.sections.flatMap((s) => s.items)} />
+      <ProjectPulse tasks={project.tasks} items={sections.flatMap((s) => s.items)} />
 
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="space-y-6">
@@ -59,7 +55,7 @@ export default async function PortalProject({
             <h2 className="mb-3 text-lg font-bold text-ink">📋 Your to-dos ({yourTasks.length})</h2>
             <div className="space-y-3">
               {yourTasks.map((t) => (
-                <TaskCard key={t.id} task={t} perspective="CLIENT" />
+                <TaskCard key={t.id} task={t} perspective="CLIENT" watch={watchFor(t)} clientId={clientId} />
               ))}
               {yourTasks.length === 0 && <p className="text-sm text-faint">Nothing on your plate right now.</p>}
             </div>
@@ -69,7 +65,7 @@ export default async function PortalProject({
             <h2 className="mb-3 text-lg font-bold text-ink">🚀 What Michael owes you ({michaelsTasks.length})</h2>
             <div className="space-y-3">
               {michaelsTasks.map((t) => (
-                <TaskCard key={t.id} task={t} perspective="CLIENT" />
+                <TaskCard key={t.id} task={t} perspective="CLIENT" watch={watchFor(t)} clientId={clientId} />
               ))}
               {michaelsTasks.length === 0 && <p className="text-sm text-faint">Nothing pending from Michael.</p>}
             </div>
@@ -84,8 +80,8 @@ export default async function PortalProject({
 
       <section>
         <h2 className="mb-3 text-lg font-bold text-ink">📚 Project content</h2>
-        <p className="mb-4 text-sm text-faint">Work through these in order and mark each one complete — that&apos;s how we both see progress.</p>
-        <Curriculum sections={project.sections} completable />
+        <p className="mb-4 text-sm text-faint">Work through these in order and mark each one complete. Course videos marked 🔗 synced count everywhere: watch one once and it&apos;s checked off in your course and every project.</p>
+        <Curriculum sections={sections} completable clientId={clientId} />
       </section>
     </div>
   );

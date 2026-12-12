@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { aiProvider } from "@/lib/ai";
-import { db } from "@/lib/db";
 import { fmtDate } from "@/lib/meta";
+import { getLessonProgress, viewItem, loadProject } from "@/lib/progress";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 
@@ -13,18 +13,11 @@ export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (user?.role !== "ADMIN") return NextResponse.json({ error: "admin only" }, { status: 403 });
   const { slug } = await req.json();
-  const project = await db.project.findUnique({
-    where: { slug },
-    include: {
-      business: { include: { client: { include: { user: true } }, niche: true } },
-      sections: { orderBy: { order: "asc" }, include: { items: { orderBy: { order: "asc" } } } },
-      tasks: { orderBy: { createdAt: "asc" } },
-      messages: { orderBy: { createdAt: "asc" }, include: { author: true } },
-    },
-  });
+  const project = await loadProject(slug);
   if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
 
-  const items = project.sections.flatMap((s) => s.items);
+  const done = await getLessonProgress(project.business.clientId);
+  const items = project.sections.flatMap((s) => s.items.map((it) => viewItem(it, done)));
   const facts = [
     `PROJECT: ${project.title} for ${project.business.name} (${project.business.niche?.name ?? "no niche"})`,
     `CLIENT: ${project.business.client.user.name} — notes: ${project.business.client.notes ?? "none"}`,
