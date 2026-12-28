@@ -237,12 +237,9 @@ export async function setLeadStatus(formData: FormData) {
 
 // --- Portfolio (public businesses) ---
 
-function revalidatePortfolio(slug?: string) {
+function revalidatePortfolio() {
   revalidatePath("/admin/businesses");
-  revalidatePath("/work");
-  revalidatePath("/niches");
   revalidatePath("/");
-  if (slug) revalidatePath(`/niches/${slug}`);
 }
 
 export async function togglePublishBusiness(formData: FormData) {
@@ -250,12 +247,11 @@ export async function togglePublishBusiness(formData: FormData) {
   if (user.role !== "ADMIN") redirect("/portal");
   const id = String(formData.get("businessId"));
   const isPublished = formData.get("isPublished") === "true";
-  const business = await db.business.update({
+  await db.business.update({
     data: { isPublished: !isPublished },
     where: { id },
-    include: { niche: true },
   });
-  revalidatePortfolio(business.niche?.slug);
+  revalidatePortfolio();
 }
 
 export async function updateBusiness(formData: FormData) {
@@ -267,7 +263,7 @@ export async function updateBusiness(formData: FormData) {
     return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
   };
   const nicheId = str("nicheId");
-  const business = await db.business.update({
+  await db.business.update({
     where: { id },
     data: {
       name: String(formData.get("name") ?? "").trim(),
@@ -283,9 +279,8 @@ export async function updateBusiness(formData: FormData) {
       founderBio: str("founderBio"),
       nicheId,
     },
-    include: { niche: true },
   });
-  revalidatePortfolio(business.niche?.slug);
+  revalidatePortfolio();
   redirect("/admin/businesses");
 }
 

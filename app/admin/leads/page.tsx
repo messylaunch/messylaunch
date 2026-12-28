@@ -1,13 +1,15 @@
 import { db } from "@/lib/db";
 import { setLeadStatus } from "@/lib/actions";
 import { fmtDate } from "@/lib/meta";
+import { CALL, PROBLEM_LABEL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-const STAGE_LABEL: Record<string, string> = {
-  IDEA: "💡 Starting from an idea",
-  LAUNCHED_QUIET: "📉 Launched but quiet",
-  HAS_CLIENTS: "💰 Has clients, wants profit",
+// Leads saved by the first version of the site carry one of these stages.
+const OLD_STAGE: Record<string, string> = {
+  IDEA: "Starting from an idea",
+  LAUNCHED_QUIET: "Launched but quiet",
+  HAS_CLIENTS: "Has clients, wants profit",
 };
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
@@ -17,26 +19,54 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
   PASSED: { label: "Passed", color: "bg-card2 text-sub border-line" },
 };
 
+function Fact({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={`rounded-xl border border-line bg-card2/60 p-3 ${wide ? "sm:col-span-2" : ""}`}>
+      <p className="font-mono text-[0.6rem] uppercase tracking-[0.2em] text-faint">{label}</p>
+      <p className="mt-1 text-ink">{children}</p>
+    </div>
+  );
+}
+
 export default async function LeadsPage() {
   const leads = await db.lead.findMany({ orderBy: { createdAt: "desc" } });
 
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="font-display text-3xl font-black text-ink">Intakes 📥</h1>
-      <p className="mt-1 text-sub">Everyone who started their Messy Launch on the site. Reply within a day — that&apos;s the promise the site makes.</p>
+      <h1 className="font-display text-3xl font-black text-ink">Call requests 📞</h1>
+      <p className="mt-1 text-sub">
+        Everyone who asked for a call or a text on the site. The site tells them they&apos;ll hear back within {CALL.replyWithin}.
+      </p>
 
       <div className="mt-8 space-y-4">
-        {leads.length === 0 && <p className="text-sm text-faint">No intakes yet — they&apos;ll land here the moment someone finishes the form.</p>}
+        {leads.length === 0 && (
+          <p className="text-sm text-faint">Nothing yet — requests land here the moment someone sends the form.</p>
+        )}
         {leads.map((lead) => {
           const status = STATUS_META[lead.status] ?? STATUS_META.NEW;
+          const old = lead.stage in OLD_STAGE;
+          const wantsText = !old && (lead.description ?? "").includes("Reach by text");
           return (
             <div key={lead.id} className="card p-5">
               <div className="flex flex-wrap items-center gap-3">
                 <div>
-                  <p className="font-display text-lg font-bold text-ink">{lead.businessName}</p>
+                  <p className="font-display text-lg font-bold text-ink">{old ? lead.businessName : lead.name}</p>
                   <p className="text-sm text-faint">
-                    {lead.name} · <a className="underline hover:text-accent" href={`mailto:${lead.email}`}>{lead.email}</a>
-                    {lead.phone && <> · <a className="underline hover:text-accent" href={`tel:${lead.phone}`}>{lead.phone}</a></>}
+                    {old && <>{lead.name} · </>}
+                    {lead.phone && (
+                      <>
+                        <a className="underline hover:text-accent" href={`${wantsText ? "sms" : "tel"}:${lead.phone}`}>
+                          {lead.phone}
+                        </a>
+                        {wantsText && <> (wants a text first)</>}
+                      </>
+                    )}
+                    {lead.phone && lead.email && <> · </>}
+                    {lead.email && (
+                      <a className="underline hover:text-accent" href={`mailto:${lead.email}`}>
+                        {lead.email}
+                      </a>
+                    )}
                   </p>
                 </div>
                 <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-xs ${status.color}`}>{status.label}</span>
@@ -44,25 +74,20 @@ export default async function LeadsPage() {
               </div>
 
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                <div className="rounded-xl border border-line bg-card2/60 p-3">
-                  <p className="font-mono text-[0.6rem] uppercase tracking-[0.2em] text-faint">Stage</p>
-                  <p className="mt-1 text-ink">{STAGE_LABEL[lead.stage] ?? lead.stage}</p>
-                </div>
-                <div className="rounded-xl border border-line bg-card2/60 p-3">
-                  <p className="font-mono text-[0.6rem] uppercase tracking-[0.2em] text-faint">What&apos;s messy</p>
-                  <p className="mt-1 text-ink">{lead.messy ? lead.messy.split(",").join(" · ") : "—"}</p>
-                </div>
-                {lead.description && (
-                  <div className="rounded-xl border border-line bg-card2/60 p-3 sm:col-span-2">
-                    <p className="font-mono text-[0.6rem] uppercase tracking-[0.2em] text-faint">The business</p>
-                    <p className="mt-1 text-sub">{lead.description}</p>
-                  </div>
-                )}
-                {lead.goal && (
-                  <div className="rounded-xl border border-line bg-card2/60 p-3 sm:col-span-2">
-                    <p className="font-mono text-[0.6rem] uppercase tracking-[0.2em] text-faint">The 90-day win</p>
-                    <p className="mt-1 text-sub">{lead.goal}</p>
-                  </div>
+                {old ? (
+                  <>
+                    <Fact label="Stage">{OLD_STAGE[lead.stage]}</Fact>
+                    <Fact label="What's messy">{lead.messy ? lead.messy.split(",").join(" · ") : "—"}</Fact>
+                    {lead.description && <Fact label="The business" wide>{lead.description}</Fact>}
+                    {lead.goal && <Fact label="The 90-day win" wide>{lead.goal}</Fact>}
+                  </>
+                ) : (
+                  <>
+                    <Fact label="Loudest problem">{lead.messy ? (PROBLEM_LABEL[lead.messy] ?? lead.messy) : "Didn't pick one"}</Fact>
+                    <Fact label="The work">{lead.businessName}</Fact>
+                    {lead.description && <Fact label="What they told the site" wide>{lead.description}</Fact>}
+                    {lead.goal && <Fact label="First move the site gave them" wide>{lead.goal}</Fact>}
+                  </>
                 )}
               </div>
 

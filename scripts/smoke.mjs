@@ -30,15 +30,14 @@ async function main() {
   const routes = [
     ["/start", 200],
     ["/", 200],
-    ["/niches", 200],
-    ["/niches/coatings-trades", 200],
-    ["/niches/coatings-trades/garage-floor-epoxy", 200],
-    ["/niches/barbershops", 308], // old niche URL redirects
-    ["/work", 200],
-    ["/inside", 200],
-    ["/go/food-trucks", 200],
-    ["/go/food-trucks/checklist", 200],
-    ["/go/not-a-niche", 404],
+    // the first site's pages are retired: old links land on the new front door
+    ["/niches", 307],
+    ["/niches/coatings-trades", 307],
+    ["/niches/coatings-trades/garage-floor-epoxy", 307],
+    ["/work", 307],
+    ["/inside", 307],
+    ["/go/food-trucks", 307],
+    ["/go/food-trucks/checklist", 307],
     ["/login", 200],
     ["/manifest.webmanifest", 200],
     ["/sw.js", 200],

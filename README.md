@@ -1,14 +1,14 @@
 # Messy Launch 🚀
 
-The platform behind Messy Launch — we help business owners through the messy early stage: get clear on the offer, build the online presence, launch organically, and learn to pull the strings themselves.
+The platform behind Messy Launch. Our customer is already great at the work and guessing at the business. We build the other three parts with them — awareness, meetings, money — backwards from the work they already do.
 
 ## What's in here
 
 | Area | Route | What it does |
 | --- | --- | --- |
-| **Public site** | `/` | The story: launch messy, own the controls |
-| Niches | `/niches`, `/niches/[slug]` | The niches we go deep on, and the businesses launched in each |
-| Launches | `/work` | Portfolio — each business's story, first win, and where they are now |
+| **Public site** | `/` | The front door: tap what's loudest, answer two questions, get a first move, ask for a call |
+| Call request | `/start` | Straight to the call form (use this link in a bio) |
+| Call requests (admin) | `/admin/leads` | Everyone who asked for a call or a text, with what they tapped and the move the site gave them |
 | **Mission Control** (admin) | `/admin` | Dashboard: everything needing review, your tasks, waiting-on-client list |
 | Courses | `/admin/courses` | Premade, resellable: Course → Modules → Lessons (Overview, Tutorial, Scenario, Assignment, Check Knowledge, Book a Call, …) |
 | Projects | `/admin/projects` | Collaborative: same content structure **plus** a message thread and two-way tasks with due dates and an approve/request-changes flow |
@@ -49,11 +49,18 @@ The app is installable (manifest + service worker + icons). Every project event 
 - **Project** = built together for one business. Same section/item structure, but with a live thread and tasks that flow **both directions** — "send me 5 photos" (client owes) and "QR code business card" (you owe) — each with a due date and a submit → approve / request-changes loop.
 - **Watch once, counts everywhere.** In Mission Control you can pull just the course videos a project needs ("+ Pull in course videos") and pick "watch first" videos for any task. A client's watched videos live in one place (`LessonProgress`), so a video watched in the course, a project, or a task shows checked off in all of them. Each video also has its own portal page at `/portal/[clientId]/lessons/[lessonId]`.
 
-## Public site & funnels
+## Public site
 
-- The marketing site (home, `/niches`, niche profiles, example case studies, `/work`, `/inside`) is static and needs no database.
-- **Edit the words and numbers in `lib/content.ts`.** Niches, example case studies, funnel copy, the offer, and the sample results (`HIGHLIGHTS`). Flip `HIGHLIGHTS_ARE_REAL` to `true` once those are real client numbers, and the "sample numbers" labels go away. Illustrations are the `ART` links at the bottom of the same file.
-- **Funnel links to share:** `/go/[niche]` (apply) and `/go/[niche]/checklist` (free checklist lead magnet), for example `/go/food-trucks`. Both save a Lead (tagged with where it came from) and push to GoHighLevel when it's set up.
+- Two pages: `/` and `/start`. Both are static and need no database to render; sending the form saves a `Lead`.
+- **Every word is in `lib/site.ts`** — the notes people tap, the questions, the first moves, the call form, and the sections below the stage. One brand is one object of that shape, so a spin-off brand is a copy of it with different words.
+- **Things only you can fill in**, all at the top of `lib/site.ts`:
+  - `CALL.caller` — the name and photo of who makes the call (shown by the form).
+  - `CALL.priceLine` — leave empty to keep the price off the page.
+  - `NEXT_PUBLIC_BOOKING_URL` (env) — a calendar link; when set, the thank-you screen offers "pick a time right now".
+  - `OFFER.weeks` — how long the work together runs.
+- The 3D paper storm is `components/mess/field.ts` (three.js, loaded after the page is usable). The flow on top of it is `components/mess/Experience.tsx` and works without it.
+- Old links (`/niches…`, `/work`, `/inside`, `/go/…`) redirect to `/`.
+- No invented proof: no testimonials, numbers or case studies go on the public site until they're real.
 
 ## Sample data
 

@@ -2,53 +2,55 @@ import Link from "next/link";
 import { Rocket, Wordmark } from "./Logo";
 import { ThemeToggle } from "./Theme";
 import { getSessionUser, homeFor } from "@/lib/auth";
+import { SITE } from "@/lib/site";
 
-export async function SiteNav() {
+// `overlay` sits transparently on top of the dark stage (home, /start);
+// the default is the sticky bar used on plain pages.
+export async function SiteNav({ overlay = false, cta = true }: { overlay?: boolean; cta?: boolean }) {
   const user = await getSessionUser();
+  const pill = "btn btn-primary ml-1 whitespace-nowrap !px-4 !py-2 text-xs uppercase tracking-wider";
   return (
-    <header className="sticky top-0 z-30 border-b-2 border-dashed border-line bg-paper/85 backdrop-blur-xl">
-      <nav className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3.5">
-        <Link href="/" className="group flex items-center gap-2.5 text-lg">
+    <header
+      className={
+        overlay
+          ? "relative z-20"
+          : "sticky top-0 z-30 border-b border-line bg-paper/85 backdrop-blur-xl"
+      }
+    >
+      <nav className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-3.5 sm:px-8">
+        <Link href="/" className="group flex items-center gap-2 text-lg">
           <span className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:rotate-6">
             <Rocket size={22} />
           </span>
           <Wordmark />
         </Link>
-        <div className="ml-auto flex items-center gap-1 overflow-x-auto text-sm">
-          {[
-            { href: "/niches", label: "Niches" },
-            { href: "/work", label: "Case studies" },
-            { href: "/inside", label: "Inside the portal" },
-          ].map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className="hidden whitespace-nowrap rounded-lg px-3 py-2 text-sub transition hover:bg-card2 hover:text-ink md:inline-block"
-            >
-              {l.label}
-            </Link>
-          ))}
+        <div className="ml-auto flex items-center gap-1 text-sm">
           {!user && (
             <>
-              <Link href="/login" className="rounded-lg px-3 py-2 text-sub transition hover:bg-card2 hover:text-ink">
-                Log in
+              <Link
+                href="/login"
+                className="whitespace-nowrap rounded-lg px-3 py-2 text-sub transition hover:bg-card2 hover:text-ink"
+              >
+                {SITE.nav.login}
               </Link>
-              <Link href="/start" className="btn btn-primary ml-2 !px-4 !py-2 text-xs uppercase tracking-wider">
-                Start
-              </Link>
+              {cta && (
+                <Link href="/start" className={pill}>
+                  {SITE.nav.cta}
+                </Link>
+              )}
             </>
           )}
           {user?.role === "CLIENT" && (
-            <Link href={homeFor(user)} className="btn btn-primary ml-2 !px-4 !py-2 text-xs uppercase tracking-wider">
+            <Link href={homeFor(user)} className={pill}>
               My Portal
             </Link>
           )}
           {user?.role === "ADMIN" && (
-            <Link href="/admin" className="btn btn-primary ml-2 !px-4 !py-2 text-xs uppercase tracking-wider">
+            <Link href="/admin" className={pill}>
               Mission Control
             </Link>
           )}
-          <ThemeToggle className="ml-2" />
+          <ThemeToggle className={overlay ? "ml-1 hidden sm:flex" : "ml-1"} />
         </div>
       </nav>
     </header>
@@ -57,33 +59,27 @@ export async function SiteNav() {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-line">
-      <div className="mx-auto flex max-w-6xl flex-col items-center gap-8 px-6 py-14 md:flex-row md:items-end md:justify-between">
+    <footer className="mt-auto border-t border-line bg-paper">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div>
-          <div className="flex items-center gap-3">
-            <Rocket size={30} flame />
-            <Wordmark className="text-3xl" />
+          <div className="flex items-center gap-2.5">
+            <Rocket size={26} flame />
+            <Wordmark className="text-2xl" />
           </div>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-faint">
-            You don&apos;t need everything figured out to start. You need enough clarity to take the next real step.
-          </p>
+          <p className="mt-2 text-sm text-sub">{SITE.tagline}</p>
         </div>
-        <div className="flex gap-10 text-sm">
-          <div className="space-y-2">
-            <p className="eyebrow">Explore</p>
-            <Link href="/niches" className="block text-sub transition hover:text-accent">Niches</Link>
-            <Link href="/work" className="block text-sub transition hover:text-accent">Case studies</Link>
-            <Link href="/inside" className="block text-sub transition hover:text-accent">Inside the portal</Link>
-          </div>
-          <div className="space-y-2">
-            <p className="eyebrow">Inside</p>
-            <Link href="/portal" className="block text-sub transition hover:text-accent">Client Portal</Link>
-            <Link href="/admin" className="block text-sub transition hover:text-accent">Mission Control</Link>
-          </div>
+        <div className="flex items-center gap-5 text-sm">
+          <Link href="/login" className="text-sub transition hover:text-accent">
+            {SITE.nav.login}
+          </Link>
+          <Link href="/start" className="font-semibold text-ink transition hover:text-accent">
+            {SITE.nav.cta} →
+          </Link>
+          <ThemeToggle />
         </div>
       </div>
       <div className="border-t border-line py-4 text-center font-mono text-[0.65rem] uppercase tracking-[0.3em] text-faint">
-        MessyLaunch · start messy · don&apos;t stay messy
+        {SITE.name} · {SITE.footer.strip}
       </div>
     </footer>
   );

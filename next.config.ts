@@ -1,16 +1,17 @@
 import type { NextConfig } from "next";
 
+// The first version of the public site had niche, case-study and funnel pages.
+// They're gone; anyone holding an old link lands on the new front door.
+// Temporary (307) on purpose, so a path can come back later with real content.
+const RETIRED = ["/niches", "/niches/:path*", "/work", "/inside", "/go/:path*"];
+
 const nextConfig: NextConfig = {
   images: {
-    // Sketch illustrations made with Higgsfield (see lib/content.ts → ART)
+    // Images generated with Higgsfield are served from this CDN.
     remotePatterns: [{ protocol: "https", hostname: "d8j0ntlcm91z4.cloudfront.net" }],
   },
   async redirects() {
-    // Old niche URLs from the first version of the site
-    return [
-      { source: "/niches/barbershops", destination: "/niches/barbers-beauty", permanent: true },
-      { source: "/niches/nails-beauty", destination: "/niches/barbers-beauty", permanent: true },
-    ];
+    return RETIRED.map((source) => ({ source, destination: "/", permanent: false }));
   },
 };
 

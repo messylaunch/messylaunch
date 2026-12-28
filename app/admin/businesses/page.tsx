@@ -17,8 +17,8 @@ export default async function AdminBusinessesPage() {
     <div className="mx-auto max-w-4xl">
       <h1 className="font-display text-3xl font-black text-ink">Portfolio 🖼️</h1>
       <p className="mt-1 text-sub">
-        What shows up on the public site (home, /work, /niches). Nothing here goes live until you flip it to
-        Published — everything starts as a draft.
+        Your businesses and the people behind them. The public site has no portfolio section right now, so
+        Published only marks an entry as ready — real results are the proof visitors ask for before they call.
       </p>
 
       {drafts.length > 0 && (

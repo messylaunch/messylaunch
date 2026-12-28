@@ -1,23 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Bricolage_Grotesque, Caveat } from "next/font/google";
+import { Geist, Geist_Mono, Bricolage_Grotesque } from "next/font/google";
 import { THEME_INIT } from "@/components/Theme";
 import { PwaRegister } from "@/components/PwaRegister";
+import { SITE } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
-const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: ["500", "700"] });
 
 export const metadata: Metadata = {
-  title: "MessyLaunch — you don\u2019t need everything figured out to start",
-  description:
-    "MessyLaunch helps business owners turn scattered ideas, unfinished pieces, and missed opportunities into a clear offer, a working customer journey, and a simple system they can actually use to launch, fix, and grow.",
+  title: SITE.meta.title,
+  description: SITE.meta.description,
   manifest: "/manifest.webmanifest",
   openGraph: {
-    title: "MessyLaunch — you don\u2019t need everything figured out to start",
-    description:
-      "Turn scattered ideas and missed opportunities into a clear offer, a working customer journey, and a system you can actually use.",
+    title: SITE.meta.title,
+    description: SITE.meta.description,
     images: [{ url: "/art/og.jpg", width: 1200, height: 630 }],
   },
   twitter: { card: "summary_large_image", images: ["/art/og.jpg"] },
@@ -37,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} ${caveat.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />

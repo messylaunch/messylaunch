@@ -1,5 +1,5 @@
 // GoHighLevel integration — API client + contact sync.
-// When GHL_API_KEY is set, leads from /start are automatically pushed to GHL
+// When GHL_API_KEY is set, call requests from the public site are pushed to GHL
 // as contacts. When it's not set, everything degrades gracefully.
 //
 // Setup: get your Location API key from GHL (Settings → Business Profile →
@@ -24,7 +24,7 @@ export interface GHLContact {
 
 export interface GHLContactInput {
   name: string;
-  email: string;
+  email?: string; // call requests usually come with a phone number only
   phone?: string;
   companyName?: string;
   tags?: string[];
@@ -96,7 +96,8 @@ export async function createContact(input: GHLContactInput): Promise<GHLContact 
 
 export async function upsertContact(input: GHLContactInput): Promise<GHLContact | null> {
   if (!ghlConfigured()) return null;
-  const existing = await findContactByEmail(input.email);
+  // Without an email there's nothing to look up by, so the contact is created.
+  const existing = input.email ? await findContactByEmail(input.email) : null;
   if (existing) {
     // GHL v1 doesn't have a clean PATCH for contacts with upsert semantics.
     // For now, if the contact exists we just add tags and move on — the contact
@@ -114,28 +115,24 @@ export async function upsertContact(input: GHLContactInput): Promise<GHLContact 
   return createContact(input);
 }
 
-// ---- Stage mapping ----
+// ---- Lead fields ----
 
-const STAGE_LABELS: Record<string, string> = {
-  IDEA: "Starting from an idea",
-  LAUNCHED_QUIET: "Launched but quiet",
-  HAS_CLIENTS: "Has customers, wants profit",
-};
-
-// Map the lead intake stage to GHL custom fields so you can build a pipeline
-// view or smart list from them inside GHL.
+// What the visitor told us on the site, as GHL custom fields, so you can build
+// a pipeline view or smart list from them inside GHL.
 export function leadCustomFields(lead: {
-  businessName: string;
-  stage: string;
-  messy?: string;
-  goal?: string;
+  work?: string;
+  problem?: string;
+  tapped?: string;
+  answer?: string;
+  firstMove?: string;
+  reach?: string;
 }): Record<string, string> {
-  const fields: Record<string, string> = {
-    business_name: lead.businessName,
-    stage: lead.stage,
-    stage_label: STAGE_LABELS[lead.stage] ?? lead.stage,
-  };
-  if (lead.messy) fields.messy_areas = lead.messy;
-  if (lead.goal) fields.goal_90_days = lead.goal;
+  const fields: Record<string, string> = {};
+  if (lead.work) fields.kind_of_work = lead.work;
+  if (lead.problem) fields.loudest_problem = lead.problem;
+  if (lead.tapped) fields.tapped_note = lead.tapped;
+  if (lead.answer) fields.answer = lead.answer;
+  if (lead.firstMove) fields.first_move_shown = lead.firstMove;
+  if (lead.reach) fields.how_to_reach = lead.reach;
   return fields;
 }

@@ -2,9 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/notify";
 import { upsertContact, leadCustomFields, ghlConfigured } from "@/lib/ghl";
+import { PROBLEM_LABEL, SITE, answerLabel, findNote, findTrade, getMove } from "@/lib/site";
 
-// Public intake: "Start your Messy Launch". Creates a Lead, notifies admin, and
-// optionally pushes to GoHighLevel when GHL_API_KEY is configured.
+// Public call request from the home page or /start. Creates a Lead, notifies
+// admins, and pushes to GoHighLevel when GHL_API_KEY is configured.
+//
+// The visitor sends keys (which note, which answer, which trade), never the
+// words: everything stored is rebuilt here from lib/site.ts, so nothing a
+// stranger types ends up in the admin beyond their name and how to reach them.
+//
+// No schema change: the new flow reuses the existing Lead columns.
+//   businessName → the kind of work      messy → AWARENESS | MEETINGS | MONEY
+//   goal → the first move we showed      description → what they tapped + how to reach them
+//   stage → "ESTABLISHED"                email → "" unless they gave one
 export async function POST(req: NextRequest) {
   let data: Record<string, unknown>;
   try {
@@ -16,22 +26,28 @@ export async function POST(req: NextRequest) {
   // honeypot — bots fill every field; humans never see this one
   if (data.website) return NextResponse.json({ ok: true });
 
-  const name = String(data.name ?? "").trim();
-  const email = String(data.email ?? "").trim().toLowerCase();
-  const phone = String(data.phone ?? "").trim();
-  const businessName = String(data.businessName ?? "").trim();
-  const description = String(data.description ?? "").trim();
-  const stage = String(data.stage ?? "");
-  const messy = Array.isArray(data.messy) ? (data.messy as string[]).slice(0, 5) : [];
-  const goal = String(data.goal ?? "").trim();
-  const source = String(data.source ?? "start").trim().slice(0, 80);
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const name = str(data.name, 80);
+  const phone = str(data.phone, 30);
+  const email = str(data.email, 160).toLowerCase();
+  const prefer = data.prefer === "text" ? "text" : "call";
+  const time = SITE.call.times.find((t) => t.key === data.time);
+  const source = str(data.source, 40) || "home";
 
-  if (!name || !email || !businessName) {
-    return NextResponse.json({ error: "name, email, and business name are required" }, { status: 400 });
+  if (!name) return NextResponse.json({ error: SITE.call.errors.name }, { status: 400 });
+  const digits = phone.replace(/\D/g, "").length;
+  if (digits < 7 && !/^\S+@\S+\.\S+$/.test(email)) {
+    return NextResponse.json({ error: SITE.call.errors.phone }, { status: 400 });
   }
-  if (!["IDEA", "LAUNCHED_QUIET", "HAS_CLIENTS"].includes(stage)) {
-    return NextResponse.json({ error: "invalid stage" }, { status: 400 });
-  }
+
+  const note = findNote(str(data.note, 8));
+  const trade = findTrade(str(data.trade, 16));
+  const answer = note ? str(data.answer, 16) : "";
+  const answered = note && answer ? answerLabel(note.problem, answer) : "";
+  const move = note && answered && trade ? getMove(note.problem, answer, trade) : null;
+
+  const reach = `Reach by ${prefer}${time ? `, ${time.label.toLowerCase()}` : ""}`;
+  const description = [note && `Tapped “${note.text}”`, answered, reach, `via ${source}`].filter(Boolean).join(" · ");
 
   let lead;
   try {
@@ -39,18 +55,17 @@ export async function POST(req: NextRequest) {
       data: {
         name,
         email,
-        phone: phone || null,
-        businessName,
-        // where they came from rides along in the description (e.g. "via funnel:food-trucks:apply")
-        description: [description, source && source !== "start" ? `via ${source}` : ""].filter(Boolean).join(" · ") || null,
-        stage,
-        messy: messy.length ? messy.join(",") : null,
-        goal: goal || null,
+        phone: digits >= 7 ? phone : null,
+        businessName: trade?.label ?? "Not asked",
+        description,
+        stage: "ESTABLISHED",
+        messy: note?.problem ?? null,
+        goal: move?.title ?? null,
       },
     });
   } catch {
     return NextResponse.json(
-      { error: "Our intake is briefly down — email michael.quinn0831@gmail.com and we'll get you started directly." },
+      { error: "Our form is briefly down — email michael.quinn0831@gmail.com and we'll set up your call directly." },
       { status: 503 }
     );
   }
@@ -60,8 +75,8 @@ export async function POST(req: NextRequest) {
     await notify(
       admins.map((a) => a.id),
       {
-        title: `🚀 New intake: ${lead.businessName}`,
-        body: `${lead.name} · ${stage === "IDEA" ? "starting from an idea" : stage === "LAUNCHED_QUIET" ? "launched but quiet" : "has customers, wants profit"}`,
+        title: `📞 Call request: ${lead.name}`,
+        body: [note && `${PROBLEM_LABEL[note.problem]} problem`, trade?.label, reach.toLowerCase()].filter(Boolean).join(" · "),
         href: "/admin/leads",
       }
     );
@@ -71,11 +86,23 @@ export async function POST(req: NextRequest) {
   if (ghlConfigured()) {
     void upsertContact({
       name,
-      email,
-      phone: phone || undefined,
-      companyName: businessName,
-      tags: ["messy-launch-lead", `stage-${stage.toLowerCase()}`, ...(source.startsWith("funnel:") ? [source.replace(/:/g, "-")] : [])],
-      customFields: leadCustomFields({ businessName, stage, messy: messy.join(","), goal }),
+      email: email || undefined,
+      phone: digits >= 7 ? phone : undefined,
+      companyName: trade?.label,
+      tags: [
+        "messy-launch-lead",
+        `prefers-${prefer}`,
+        ...(note ? [`problem-${note.problem.toLowerCase()}`] : []),
+        ...(trade ? [`work-${trade.key}`] : []),
+      ],
+      customFields: leadCustomFields({
+        work: trade?.label,
+        problem: note?.problem,
+        tapped: note?.text,
+        answer: answered,
+        firstMove: move?.title,
+        reach,
+      }),
     });
   }
 

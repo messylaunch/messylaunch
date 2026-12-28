@@ -11,9 +11,9 @@ Prereq: a production server running the current code (`npm run build && npm star
    `chromium.launch({ executablePath: "/opt/pw-browsers/chromium" })`.
 2. For each theme (`dark`, `light` — set via `ctx.addInitScript(t => localStorage.setItem("ml-theme", t), theme)`),
    screenshot at 1440px, and additionally at 390px width for the portal + one admin page:
-   - `/` (full hero + one scroll position)
-   - `/niches/coatings-trades`
-   - `/work`
+   - `/` at 390px and 1440px: the landing screen, then tap through one note to the first move and the call form
+     (wait for `window.__ready`; the stage is always dark, the sections under it follow the theme)
+   - `/start`
    - `/admin` and `/admin/projects/better-man-website-build`
    - `/admin/ai`
    - `/portal` → `/portal/<first client id>` → its project page

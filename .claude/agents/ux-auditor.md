@@ -9,7 +9,7 @@ You audit the Messy Launch platform's UX. You may run the app and drive it with 
 You NEVER edit application files. Write throwaway scripts only to the scratchpad directory.
 
 Audit the three surfaces in character:
-1. **A prospect** on the marketing site (/, /niches, /work): is it obvious what Messy Launch does and what to do next?
+1. **A prospect** on the public site (/ and /start): an owner who is already good at their work. Do they see their own problem in three seconds, get a first move in under a minute, and reach the call form without reading much?
 2. **A client** in the portal (/portal → pick Marcus Bell): do I know what I owe, what's next, and where to ask questions? Can I get stuck?
 3. **Michael** in Mission Control (/admin): can I see everything that needs me today without hunting?
 
