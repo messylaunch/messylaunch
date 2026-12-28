@@ -270,6 +270,30 @@ details.folder[open] > summary .caret { transform: rotate(90deg); }
   .mess-veil { background: linear-gradient(90deg, var(--paper) 0%, var(--paper) 38%, transparent 66%); }
 }
 .mess-stage:not([data-step="pile"]) .mess-veil { opacity: 0.6; }
+.mess-stage[data-step="call"] .mess-veil { opacity: 0.88; }
+
+/* A soft patch of night behind anything the visitor has to read, so a scrap
+   drifting past never lands on top of the words. */
+.mess-shade,
+.mess-read { position: relative; }
+.mess-shade::before,
+.mess-stage:not([data-step="pile"]) .mess-read::before {
+  content: "";
+  position: absolute;
+  inset: -0.25rem -0.5rem;
+  z-index: -1;
+  border-radius: 1.5rem;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--paper) 76%, transparent);
+  box-shadow: 0 0 34px 26px color-mix(in oklab, var(--paper) 76%, transparent);
+}
+
+/* On the stage, fields and answers need to stand out from the dark. */
+.mess-stage .input {
+  border: 1.5px solid color-mix(in oklab, var(--ink) 38%, transparent);
+  background: color-mix(in oklab, var(--ink) 9%, var(--card2));
+}
+.mess-stage .input:focus { border-color: var(--accent); }
 
 /* Flat scraps: on screen from the first paint, and all there is when the
    browser can't do 3D. They fade out once the real storm is drawing. */
@@ -303,12 +327,13 @@ details.folder[open] > summary .caret { transform: rotate(90deg); }
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 5.4rem;
-  padding: 0.85rem 0.95rem;
+  height: 100%;
+  min-height: 4.5rem;
+  padding: 0.7rem 0.85rem;
   text-align: left;
   font-family: var(--font-bricolage);
   font-weight: 800;
-  font-size: clamp(1.04rem, 4.5vw, 1.32rem);
+  font-size: clamp(1rem, 4.3vw, 1.32rem);
   line-height: 1.12;
   letter-spacing: -0.01em;
   color: var(--scrap-ink);
@@ -339,14 +364,19 @@ button.scrap:focus-visible {
     transform: rotate(0deg) translateY(-5px) scale(1.045);
     box-shadow: 0 0 0 3px var(--accent), 0 22px 38px -14px var(--glow);
   }
-  .opt:hover {
+  .opt:not([aria-pressed="true"]):hover {
     transform: translateY(-2px);
     border-color: var(--accent);
     background: color-mix(in oklab, var(--accent) 16%, var(--card2));
   }
   .heat:hover {
     transform: translateY(-4px) scale(1.06);
-    box-shadow: 0 0 0 3px var(--ink);
+    outline: 3px solid var(--ink);
+  }
+  .scrap-ghost:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    border-style: solid;
   }
 }
 button.scrap:active { transform: rotate(0deg) scale(0.98); }
@@ -355,10 +385,52 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   to { opacity: 1; transform: rotate(var(--r, 0deg)); }
 }
 
+@media (min-width: 640px) {
+  .scrap { min-height: 5.4rem; padding: 0.85rem 0.95rem; }
+}
+
+/* the blank scrap: their mess isn't on a note, so they say it themselves */
+.scrap-ghost {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+  width: 100%;
+  height: 100%;
+  min-height: 4.5rem;
+  padding: 0.7rem 0.85rem;
+  text-align: left;
+  font-size: 0.98rem;
+  line-height: 1.2;
+  border: 2px dashed color-mix(in oklab, var(--ink) 55%, transparent);
+  border-radius: 4px 13px 5px 15px / 13px 5px 15px 4px;
+  background: color-mix(in oklab, var(--paper) 72%, transparent);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+.scrap-ghost:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  border-style: solid;
+}
+@media (min-width: 640px) {
+  .scrap-ghost {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-height: 3.2rem;
+    width: auto;
+    display: inline-flex;
+    padding: 0.7rem 1.1rem;
+  }
+}
+
 /* the scrap they picked, pinned at the top of the next step */
 .scrap-pin {
   display: inline-flex;
   width: auto;
+  height: auto;
   min-height: 0;
   padding: 0.45rem 0.8rem;
   font-size: 0.98rem;
@@ -409,9 +481,9 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   font-size: 1.02rem;
   line-height: 1.2;
   color: var(--ink);
-  border: 1.5px solid color-mix(in oklab, var(--ink) 22%, transparent);
+  border: 1.5px solid color-mix(in oklab, var(--ink) 40%, transparent);
   border-radius: 0.9rem;
-  background: color-mix(in oklab, var(--card2) 78%, transparent);
+  background: color-mix(in oklab, var(--ink) 9%, var(--card2));
   backdrop-filter: blur(8px);
   cursor: pointer;
   transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
@@ -422,27 +494,37 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   border-color: var(--accent);
   background: color-mix(in oklab, var(--accent) 16%, var(--card2));
 }
+/* the chosen one turns to paper, so "picked" can't be mistaken for "off" */
 .opt[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 22%, var(--card2));
+  color: var(--scrap-ink);
+  border-color: var(--scrap);
+  background: var(--scrap);
+  box-shadow: 3px 4px 0 0 var(--accent);
+}
+.opt[aria-pressed="true"]::before {
+  content: "✓";
+  margin-right: 0.45rem;
+  font-weight: 800;
+  color: var(--accent);
 }
 
-/* 1 to 10, cool to hot */
+/* 1 to 10: every tile is the same paper, with a gauge that fills from the
+   bottom. No number looks like "the button". */
 .heat {
-  min-height: 3.3rem;
+  min-height: 3.5rem;
   border-radius: 0.8rem;
   font-family: var(--font-bricolage);
   font-weight: 800;
   font-size: 1.15rem;
-  color: var(--accent-ink);
-  background: color-mix(in oklab, var(--accent) calc(var(--heat) * 100%), var(--scrap));
+  color: var(--scrap-ink);
+  background: var(--scrap);
+  box-shadow: inset 0 calc(var(--heat) * -1.5rem - 0.3rem) 0 0 color-mix(in oklab, var(--accent) 62%, var(--scrap));
   cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.3, 1.5, 0.6, 1), box-shadow 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.3, 1.5, 0.6, 1);
 }
 .heat:focus-visible {
-  outline: none;
+  outline: 3px solid var(--ink);
   transform: translateY(-4px) scale(1.06);
-  box-shadow: 0 0 0 3px var(--ink);
 }
 
 /* the answer they came for: the same paper, straightened out */
@@ -472,6 +554,19 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   font-size: 1.08rem;
 }
 
+/* the stage ends in a torn edge, in the colour of whatever comes next */
+.mess-tear {
+  position: relative;
+  z-index: 20;
+  display: block;
+  width: 100%;
+  height: 26px;
+  margin-top: -25px;
+  margin-bottom: -1px;
+  color: var(--paper);
+  pointer-events: none;
+}
+
 /* scroll cue */
 @keyframes nudge {
   0%, 100% { transform: translateY(0); }
@@ -483,7 +578,7 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   html { scroll-behavior: auto; }
   .animate-flame, .animate-nudge, .mess-flat span, .mess-panel { animation: none !important; }
   button.scrap { animation: none !important; }
-  .scrap, .opt, .heat { transition: none; }
+  .scrap, .scrap-ghost, .opt, .heat { transition: none; }
   .mess-word path { animation: none; stroke-dashoffset: 0; }
   .mess-canvas, .mess-flat, .mess-veil { transition: none; }
 }

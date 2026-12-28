@@ -12,8 +12,11 @@
 
 export type ProblemKey = "AWARENESS" | "MEETINGS" | "MONEY";
 
-export type Note = { id: string; problem: ProblemKey; text: string };
+// `answer` on a note means the note already says it: the question is skipped.
+// `line` is the one-sentence read of that exact situation, shown with the verdict.
+export type Note = { id: string; problem: ProblemKey; text: string; line: string; answer?: string };
 
+// One kind of work. These are what make a first move specific instead of generic.
 export type Trade = {
   key: string;
   label: string;
@@ -23,6 +26,10 @@ export type Trade = {
   room: string; // where those people already gather
   ask: string; // the one question to ask before quoting a price
   back: string; // the message that brings a past customer back
+  feeder: string; // who sees their customer right before they do
+  extra: string; // what a top-priced option would add
+  costs: string; // what a job really costs them
+  slow: string; // what their slowest day could be the day for
 };
 
 export type Move = { title: string; body: string };
@@ -40,7 +47,10 @@ export const CALL = {
   // The panel's #1 ask before giving a phone number was a name and a face.
   // Fill these in to show them next to the form.
   caller: { name: "", photoUrl: "" },
-  // Leave empty to keep price off the page; any text here shows under the offer.
+  // A number people can text or call themselves, e.g. "+1 555 010 0100".
+  // Empty hides it. (Several owners in the panel wanted to reach out first.)
+  phone: "",
+  // Leave empty to keep price off the page; any text here shows under the form.
   priceLine: "",
 };
 
@@ -49,11 +59,11 @@ export const OFFER = { weeks: 8 };
 
 export const SITE = {
   name: "MessyLaunch",
-  tagline: "Great at the work. Guessing at the business.",
+  tagline: "You're great at the work. We help with the rest.",
   meta: {
-    title: "MessyLaunch — great at the work, guessing at the business",
+    title: "MessyLaunch — great at the work? We help with the rest.",
     description:
-      "You're good at what you do. We help with the rest: getting known, getting booked, and getting paid what it's worth. Tap what's loudest and get your first move in a minute.",
+      "You're good at what you do. We build the business side with you: getting known, getting booked, and getting paid what it's worth. Tap what's loudest and get your first move in a minute.",
   },
 
   nav: { cta: "Free call", login: "Log in" },
@@ -62,27 +72,77 @@ export const SITE = {
     lead: "You're great at the work.",
     question: { before: "What's still a ", mark: "mess", after: "?" },
     hint: "Tap the one that sounds like you.",
-    skip: "Rather just talk?",
-    skipCta: "Get a call or a text",
+    skip: "Something else?",
+    skipCta: "Tell us in your words",
+    // one line for the person who wants to know what this is before they tap
+    what: "We build the business side with you: getting known, getting booked, getting paid.",
+    more: "How it works",
   },
 
   // The pile. Phones show the first six (two per problem); wider screens show all nine.
   notes: [
-    { id: "a1", problem: "AWARENESS", text: "Great weeks. Then dead ones." },
-    { id: "m1", problem: "MEETINGS", text: "They ask “how much?” Then vanish." },
-    { id: "d1", problem: "MONEY", text: "Booked solid. Still broke." },
-    { id: "a2", problem: "AWARENESS", text: "Referrals dried up." },
-    { id: "m2", problem: "MEETINGS", text: "Lots of likes. No bookings." },
-    { id: "d2", problem: "MONEY", text: "Scared to raise my price." },
-    { id: "a3", problem: "AWARENESS", text: "I post. Crickets." },
-    { id: "m3", problem: "MEETINGS", text: "Always chasing people down." },
-    { id: "d3", problem: "MONEY", text: "Same money as last year." },
+    {
+      id: "a1",
+      problem: "AWARENESS",
+      text: "Great weeks. Then dead ones.",
+      line: "People know you. They just aren't thinking of you on the slow days.",
+    },
+    {
+      id: "m1",
+      problem: "MEETINGS",
+      text: "They ask “how much?” Then vanish.",
+      line: "They're interested. The price is landing before the reason to book.",
+      answer: "vanish",
+    },
+    {
+      id: "d1",
+      problem: "MONEY",
+      text: "Booked solid. Still broke.",
+      line: "You're full. The price hasn't caught up with the demand.",
+    },
+    {
+      id: "a2",
+      problem: "AWARENESS",
+      text: "Referrals dried up.",
+      line: "The work is good. It needs new people hearing about it.",
+    },
+    {
+      id: "m2",
+      problem: "MEETINGS",
+      text: "Lots of likes. No bookings.",
+      line: "People like what they see. Nothing is turning that into a booking.",
+    },
+    {
+      id: "d2",
+      problem: "MONEY",
+      text: "Scared to raise my price.",
+      line: "The work is worth more than the price says.",
+    },
+    {
+      id: "a3",
+      problem: "AWARENESS",
+      text: "I post. Crickets.",
+      line: "You're showing up. The right people aren't seeing it yet.",
+      answer: "post",
+    },
+    {
+      id: "m3",
+      problem: "MEETINGS",
+      text: "Nobody buys twice.",
+      line: "They bought once. Nothing is bringing them back.",
+      answer: "repeat",
+    },
+    {
+      id: "d3",
+      problem: "MONEY",
+      text: "Same money as last year.",
+      line: "Plenty of work. The profit isn't growing with it.",
+    },
   ] satisfies Note[],
 
   problems: {
     AWARENESS: {
       verdict: { before: "That's an ", mark: "awareness", after: " problem." },
-      line: "The work is good. Not enough of the right people know it yet.",
       question: "How do people find you now?",
       options: [
         { key: "wom", label: "Word of mouth" },
@@ -93,7 +153,6 @@ export const SITE = {
     },
     MEETINGS: {
       verdict: { before: "That's a ", mark: "meetings", after: " problem." },
-      line: "People are interested. They're not turning into booked, paying customers.",
       question: "Someone's interested. Then what?",
       options: [
         { key: "vanish", label: "They ask the price and vanish" },
@@ -104,7 +163,6 @@ export const SITE = {
     },
     MONEY: {
       verdict: { before: "That's a ", mark: "money", after: " problem." },
-      line: "You're busy enough. The price and the profit haven't caught up.",
       question: "Raising your price feels…",
       scale: { low: "Easy", high: "Terrifying" },
     },
@@ -114,23 +172,45 @@ export const SITE = {
   trades: [
     {
       key: "cars",
-      label: "Cars & detailing",
+      label: "Detailing & car care",
       who: "customers",
       one: "customer",
       proof: "before-and-afters",
       room: "the gym lot, the office park, or a dealership service lane",
       ask: "“What's it been through: kids, dogs, or a road trip?”",
       back: "“It's been about a month. Want me back out this week?”",
+      feeder: "The tint shop, the body shop, the dealership service desk",
+      extra: "a ceramic coat or a full interior",
+      costs: "hours, products, driving",
+      slow: "work trucks and small fleets",
     },
     {
       key: "trades",
-      label: "Trades & home",
+      label: "Trades & repair",
       who: "customers",
       one: "customer",
       proof: "finished jobs",
       room: "the supply house, the neighborhood group, or a realtor's office",
-      ask: "“What's the space, and when do you need it done?”",
-      back: "“How's it holding up? I'm in your area next week.”",
+      ask: "“What's the job, and when do you need it done?”",
+      back: "“How's it holding up? I'm in your area next week if you need anything.”",
+      feeder: "Realtors, builders, property managers",
+      extra: "a warranty and a follow-up visit",
+      costs: "hours, materials, driving",
+      slow: "maintenance visits for past customers",
+    },
+    {
+      key: "home",
+      label: "Cleaning & lawn",
+      who: "customers",
+      one: "customer",
+      proof: "before-and-afters",
+      room: "the neighborhood group, the HOA meeting, or a realtor's office",
+      ask: "“How big is the place, and how often do you want it done?”",
+      back: "“Want me to put you on a regular schedule? I have a spot every other week.”",
+      feeder: "Realtors, property managers, move-out crews",
+      extra: "a deep clean or a full seasonal cleanup",
+      costs: "hours, supplies, driving",
+      slow: "one-time deep cleans and cleanups",
     },
     {
       key: "food",
@@ -141,26 +221,38 @@ export const SITE = {
       room: "the office park at lunch, the school pickup line, or the weekend market",
       ask: "“What's the occasion, and how many people?”",
       back: "“Anything coming up? I'm booking the next two weeks.”",
+      feeder: "Event planners, office managers, the venue down the road",
+      extra: "delivery and setup",
+      costs: "ingredients, hours, packaging",
+      slow: "one standing lunch spot, same place every week",
     },
     {
       key: "beauty",
-      label: "Hair, nails & beauty",
+      label: "Hair, nails & tattoo",
       who: "clients",
       one: "client",
       proof: "fresh work",
       room: "the gym, the shop next door, or the campus",
-      ask: "“What look are you going for, and when's the day?”",
+      ask: "“What are you going for, and when do you need it by?”",
       back: "“You're due. I've got Tuesday or Wednesday open.”",
+      feeder: "The shop next door, makeup artists, photographers",
+      extra: "a touch-up or a take-home kit",
+      costs: "hours, supplies, booth rent",
+      slow: "touch-ups and walk-ins",
     },
     {
       key: "fitness",
-      label: "Fitness",
+      label: "Fitness & coaching",
       who: "clients",
       one: "client",
       proof: "client wins",
       room: "the run club, an office wellness chat, or the physio down the road",
       ask: "“What have you tried, and what date are you working toward?”",
-      back: "“Ready for another round? Two spots are opening.”",
+      back: "“Ready for another round? I'm opening spots for next month.”",
+      feeder: "Physios, chiropractors, the smoothie place by the gym",
+      extra: "a weekly check-in",
+      costs: "session hours, prep, travel",
+      slow: "a small-group session",
     },
     {
       key: "creative",
@@ -171,16 +263,38 @@ export const SITE = {
       room: "the venue, the league group chat, or the studio next door",
       ask: "“What's it for, and when do you need it?”",
       back: "“Got anything coming up this season? I'm booking now.”",
+      feeder: "Venues, planners, coaches, studio owners",
+      extra: "rush delivery or extra edits",
+      costs: "hours on the job, editing, travel",
+      slow: "short mini sessions",
+    },
+    {
+      key: "products",
+      label: "Selling products",
+      who: "buyers",
+      one: "buyer",
+      proof: "what just came in",
+      room: "the swap meet, the group chat, or the local market",
+      ask: "“What size and style, and what's your budget?”",
+      back: "“Something just came in that's your style. Want first look?”",
+      feeder: "Sellers who don't carry what you do, local shops, group admins",
+      extra: "a bundle with first look at new arrivals",
+      costs: "what you paid, fees, shipping",
+      slow: "a weekly drop",
     },
     {
       key: "sales",
-      label: "Sales",
-      who: "buyers",
-      one: "buyer",
-      proof: "happy handovers",
+      label: "Sales: cars, homes",
+      who: "clients",
+      one: "client",
+      proof: "happy closings",
       room: "the credit union, the barbershop, or a community group",
       ask: "“What matters most: the payment, the timing, or the exact one?”",
-      back: "“How's it treating you? Know anyone who's looking?”",
+      back: "“How's it treating you? Who do you know that's looking?”",
+      feeder: "Loan officers, insurance agents, mechanics",
+      extra: "a faster, hands-on service",
+      costs: "hours, follow-ups, driving",
+      slow: "check-in calls with past clients",
     },
     {
       key: "other",
@@ -191,22 +305,30 @@ export const SITE = {
       room: "the one place they already gather",
       ask: "“What do you need, and by when?”",
       back: "“It's been a while. Want to get on the calendar?”",
+      feeder: "The business they visit just before they need you",
+      extra: "one real extra",
+      costs: "hours, supplies, driving",
+      slow: "your quickest, easiest job",
     },
   ] satisfies Trade[],
 
   move: {
     eyebrow: "Your first move · this week",
-    cta: "Get my next two moves",
-    ctaNote: `${CALL.free ? "Free " : ""}${CALL.minutes}-minute call. Or we text, if you'd rather.`,
+    // what the call adds: said out loud, so the free move isn't a dead end
+    next: "That's move one. On a call we look at your actual business and map the next two with you.",
+    cta: "Plan my next two moves",
+    ctaNote: `${CALL.free ? "Free " : ""}${CALL.minutes} minutes. Call or text, your pick.`,
     again: "Pick a different one",
     back: "Back",
   },
 
   call: {
     title: "Where do we reach you?",
-    sub: `${CALL.free ? "Free. " : ""}${CALL.minutes} minutes. You leave with your next two moves.`,
+    sub: `${CALL.free ? "Free. " : ""}${CALL.minutes} minutes. We look at your business and map your next two moves.`,
     name: "First name",
     phone: "Phone number",
+    said: "What's loudest right now?",
+    saidHint: "One line is plenty. Optional.",
     prefer: { call: "Call me", text: "Text me first" },
     timeLabel: "Best time",
     times: [
@@ -214,16 +336,17 @@ export const SITE = {
       { key: "afternoon", label: "Afternoon" },
       { key: "evening", label: "Evening" },
     ],
-    submit: "Get my next two moves",
+    submit: "Plan my next two moves",
     sending: "Sending…",
     fine: "We only use this to reach you about the call.",
+    who: "A real person reaches out.",
+    direct: "Rather reach out yourself?",
     stepsTitle: "On the call",
     steps: [
       "You show us the mess.",
       "We map your next two moves, for your business.",
-      `If it's a fit, we walk you through the ${OFFER.weeks} weeks. If not, keep the moves.`,
+      "Want help doing them? We'll tell you how working together goes. If not, the moves are yours.",
     ],
-    who: "A real person reaches out. No bots.",
     errors: {
       name: "Add your first name.",
       phone: "Add a phone number we can reach you on.",
@@ -232,26 +355,26 @@ export const SITE = {
   },
 
   sent: {
-    title: (name: string) => `You're in, ${name}.`,
+    title: (name: string) => `Got it, ${name}.`,
     line: (prefer: "call" | "text") =>
-      `We'll ${prefer === "text" ? "text" : "call"} you within ${CALL.replyWithin} to lock a time.`,
+      `A real person will ${prefer === "text" ? "text" : "call"} you within ${CALL.replyWithin} to lock a time for your ${CALL.minutes} minutes.`,
     book: "Or pick a time right now",
     keep: "Your first move, so you can start today:",
     noMove: "Want a head start? Find your first move.",
-    home: "Back to the top",
+    more: "See how it works",
   },
 
   // ----- below the fold: for the people who scroll instead of tap -----
   four: {
-    eyebrow: "How a business actually runs",
+    eyebrow: "The whole thing, in four parts",
     title: "Four things. You already have the hard one.",
     parts: [
-      { key: "AWARENESS", name: "Awareness", line: "The right people know you." },
-      { key: "MEETINGS", name: "Meetings", line: "They reach out and book." },
-      { key: "MONEY", name: "Money", line: "You're paid what it's worth." },
-      { key: "WORK", name: "The work", line: "You deliver. You've got this one." },
+      { key: "AWARENESS", name: "Awareness", line: "The right people know you.", tag: "we help here" },
+      { key: "MEETINGS", name: "Meetings", line: "They reach out and book.", tag: "we help here" },
+      { key: "MONEY", name: "Money", line: "You're paid what it's worth.", tag: "we help here" },
+      { key: "WORK", name: "The work", line: "You deliver. You've got this one.", tag: "you've got this" },
     ],
-    after: "We build the other three with you, backwards from the work you already do.",
+    after: "We work backwards from what you already do well, and build up the other three with you.",
   },
 
   how: {
@@ -261,21 +384,21 @@ export const SITE = {
       { name: "Take one small step", line: "Then one small step in your own business. No template." },
       {
         name: "Never stuck alone",
-        line: "Message when you're stuck. Call when you need one. AI does the heavy lifting. A real person keeps you moving.",
+        line: "Stuck late at night? The assistant answers right then. A real person checks in, and you book a call when you need one.",
       },
     ],
   },
 
   isnt: {
     title: "What this isn't.",
-    items: ["A course to binge and forget.", "A system you have to install.", "“Post three times a day.”"],
+    items: ["A template.", "A system you have to install.", "“Post three times a day.”"],
     after: "It's already in your business. We pull it out.",
   },
 
   close: {
     title: "Bring the mess.",
     line: `${CALL.free ? "Free. " : ""}${CALL.minutes} minutes. You leave with your next two moves.`,
-    cta: "Get my next two moves",
+    cta: "Plan my next two moves",
   },
 
   footer: { strip: "bring the mess" },
@@ -288,7 +411,9 @@ export const SITE = {
 };
 
 // ---------------------------------------------------------------------------
-// First moves. Small enough to do this week, specific enough to their trade.
+// First moves. Small enough to do this week, and specific to their kind of work:
+// every move leans on something from the trade (its script, its rooms, its
+// costs), never just a swapped noun.
 // ---------------------------------------------------------------------------
 
 export function fearBand(n: number): "low" | "mid" | "high" {
@@ -297,32 +422,59 @@ export function fearBand(n: number): "low" | "mid" | "high" {
   return "high";
 }
 
-export function getMove(problem: ProblemKey, answer: string, t: Trade): Move {
-  if (problem === "AWARENESS") {
+const rebook = (title: string, t: Trade): Move => ({
+  title,
+  body: `Message ten past ${t.who} today: ${t.back} The quickest work comes from people who already paid you once.`,
+});
+
+const slowDay = (t: Trade): Move => ({
+  title: "Give the dead day a job.",
+  body: `Pick your slowest day and make it the day for one thing: ${t.slow}. Then tell your last ten ${t.who} it exists. A day with a purpose fills faster than an empty one.`,
+});
+
+export function getMove(note: Note, answer: string, t: Trade): Move {
+  if (note.problem === "AWARENESS") {
     switch (answer) {
       case "wom":
+        // "referrals dried up" needs a new source, not a reminder to ask
+        if (note.id === "a2") {
+          return {
+            title: "Pick the person who sends you work.",
+            body: `Referrals come from people, so choose one. Who sees your ${t.one} right before you do? ${t.feeder}. Take one of them for coffee this week and work out how to send each other business.`,
+          };
+        }
+        if (note.id === "a1") return rebook("Fill the slow days first.", t);
         return {
-          title: "Ask for the referral you've been waiting on.",
-          body: `Text your last five happy ${t.who} today: “Who else do you know who needs this?” Word of mouth works. It's waiting on you to ask.`,
+          title: "Ask for one name.",
+          body: `Text your last five happy ${t.who} today: “Who else do you know who needs this?” One name each is plenty.`,
         };
       case "post":
+        if (note.id === "a1") {
+          return {
+            title: "Sell the slow days out loud.",
+            body: `Post this week's open spots with one photo of ${t.proof}. Nobody can book a day they don't know is open.`,
+          };
+        }
         return {
-          title: "Stop posting to everybody.",
-          body: `Pick one kind of customer. Make your next three posts answer the question they ask you most, and show ${t.proof}. Same person, three times.`,
+          title: "Three posts. One person.",
+          body: `Pick the question ${t.who} ask you most. Post one answers it. Post two shows ${t.proof}. Post three says exactly how to book. Same person, three times.`,
         };
       case "search":
+        if (note.id === "a1") return slowDay(t);
         return {
           title: "Win the search you're already in.",
           body: `Add five photos of ${t.proof} to your Google profile this week, and ask three recent ${t.who} for a review. People who search decide right there.`,
         };
       default:
+        if (note.id === "a1") return slowDay(t);
         return {
           title: "Go where they already are.",
           body: `Your ${t.who} already gather somewhere: ${t.room}. Show up at one this week and meet one person. One room beats a hundred posts.`,
         };
     }
   }
-  if (problem === "MEETINGS") {
+
+  if (note.problem === "MEETINGS") {
     switch (answer) {
       case "vanish":
         return {
@@ -332,13 +484,12 @@ export function getMove(problem: ProblemKey, answer: string, t: Trade): Move {
       case "chase":
         return {
           title: "End every conversation with two choices.",
-          body: `Next time a ${t.one} goes quiet, drop “let me know.” Offer two specific times instead. People pick between two. They ignore open-ended.`,
+          body: `Next time a ${t.one} goes quiet, skip “just checking in.” Send two specific times instead: “I can do Thursday or Saturday. Which one?” People pick between two. They ignore open-ended.`,
         };
       case "few":
-        return {
-          title: "More turns. Same swing.",
-          body: `Your process works. It needs more turns. Message ten past ${t.who} this week: ${t.back}`,
-        };
+        return rebook("Go back to the ones who said yes.", t);
+      case "repeat":
+        return rebook("Bring one back this week.", t);
       default:
         return {
           title: "Make one way to say yes.",
@@ -346,7 +497,27 @@ export function getMove(problem: ProblemKey, answer: string, t: Trade): Move {
         };
     }
   }
+
+  // Money. Being full changes the answer: if there's no room left, the price is the only lever.
   const band = fearBand(Number(answer) || 5);
+  if (note.id === "d1") {
+    if (band === "low") {
+      return {
+        title: "Raise it today, for everyone new.",
+        body: `You're full, so the price is the only lever left. Every new ${t.one} from today pays 10% more. Regulars keep their price for now.`,
+      };
+    }
+    if (band === "mid") {
+      return {
+        title: "Raise it for the next new one.",
+        body: `You're full, so losing one ${t.one} costs you nothing. Quote the next new one 10% more. Just that one. Watch what actually happens.`,
+      };
+    }
+    return {
+      title: "Raise it once. Just once.",
+      body: `Being full means your price is low, not that you're stuck. Quote one new ${t.one} 10% more this week. If they say yes, you have your answer.`,
+    };
+  }
   if (band === "low") {
     return {
       title: "Raise it for the next one only.",
@@ -356,12 +527,12 @@ export function getMove(problem: ProblemKey, answer: string, t: Trade): Move {
   if (band === "mid") {
     return {
       title: "Add a top option.",
-      body: `Make one option at double your usual price, with one real extra in it. A few ${t.who} will take it. For everyone else, your regular price becomes the sensible one.`,
+      body: `Make one option at double your usual price that includes ${t.extra}. A few ${t.who} will take it. For everyone else, your regular price becomes the sensible one.`,
     };
   }
   return {
     title: "Find your real number first.",
-    body: `Leave the price alone this week. Write down what your last ${t.one} truly cost you: hours, supplies, driving. Fear shrinks once the number is on paper.`,
+    body: `Leave the price alone this week. Take your last ${t.one} and add up what it cost you: ${t.costs}. Subtract that from what they paid, then divide by your hours. That's what you really made, and it's the number to price from.`,
   };
 }
 
@@ -379,13 +550,23 @@ export function findTrade(key: string): Trade | undefined {
   return SITE.trades.find((t) => t.key === key);
 }
 
-/** The visitor's answer, in words, for the admin's lead card. */
-export function answerLabel(problem: ProblemKey, answer: string): string {
-  const p = SITE.problems[problem];
+/** The visitor's answer, in words, for the admin's lead card. Empty when the note said it all. */
+export function answerLabel(note: Note, answer: string): string {
+  if (note.answer) return "";
+  const p = SITE.problems[note.problem];
   if ("options" in p) {
     const o = p.options.find((x) => x.key === answer);
     return o ? `${p.question} ${o.label}` : "";
   }
   const n = Math.round(Number(answer));
   return n >= 1 && n <= 10 ? `Raising the price feels ${n}/10 scary` : "";
+}
+
+/** Whether `answer` is one this note can have (its own, an option, or 1 to 10). */
+export function validAnswer(note: Note, answer: string): boolean {
+  if (note.answer) return answer === note.answer;
+  const p = SITE.problems[note.problem];
+  if ("options" in p) return p.options.some((x) => x.key === answer);
+  const n = Number(answer);
+  return Number.isInteger(n) && n >= 1 && n <= 10;
 }

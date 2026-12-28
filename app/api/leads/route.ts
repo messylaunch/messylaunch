@@ -2,14 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/notify";
 import { upsertContact, leadCustomFields, ghlConfigured } from "@/lib/ghl";
-import { PROBLEM_LABEL, SITE, answerLabel, findNote, findTrade, getMove } from "@/lib/site";
+import { PROBLEM_LABEL, SITE, answerLabel, findNote, findTrade, getMove, validAnswer } from "@/lib/site";
 
 // Public call request from the home page or /start. Creates a Lead, notifies
 // admins, and pushes to GoHighLevel when GHL_API_KEY is configured.
 //
 // The visitor sends keys (which note, which answer, which trade), never the
-// words: everything stored is rebuilt here from lib/site.ts, so nothing a
-// stranger types ends up in the admin beyond their name and how to reach them.
+// words: what they tapped is rebuilt here from lib/site.ts. The only free text
+// stored is their name, how to reach them, and (when they skipped the notes)
+// one short line in their own words.
 //
 // No schema change: the new flow reuses the existing Lead columns.
 //   businessName → the kind of work      messy → AWARENESS | MEETINGS | MONEY
@@ -42,12 +43,16 @@ export async function POST(req: NextRequest) {
 
   const note = findNote(str(data.note, 8));
   const trade = findTrade(str(data.trade, 16));
-  const answer = note ? str(data.answer, 16) : "";
-  const answered = note && answer ? answerLabel(note.problem, answer) : "";
-  const move = note && answered && trade ? getMove(note.problem, answer, trade) : null;
+  const given = str(data.answer, 16);
+  const answer = note && validAnswer(note, given) ? given : "";
+  const answered = note && answer ? answerLabel(note, answer) : "";
+  const move = note && answer && trade ? getMove(note, answer, trade) : null;
+  const said = note ? "" : str(data.said, 200);
 
   const reach = `Reach by ${prefer}${time ? `, ${time.label.toLowerCase()}` : ""}`;
-  const description = [note && `Tapped “${note.text}”`, answered, reach, `via ${source}`].filter(Boolean).join(" · ");
+  const description = [note && `Tapped “${note.text}”`, answered, said && `In their words: “${said}”`, reach, `via ${source}`]
+    .filter(Boolean)
+    .join(" · ");
 
   let lead;
   try {
@@ -98,7 +103,7 @@ export async function POST(req: NextRequest) {
       customFields: leadCustomFields({
         work: trade?.label,
         problem: note?.problem,
-        tapped: note?.text,
+        tapped: note?.text ?? (said || undefined),
         answer: answered,
         firstMove: move?.title,
         reach,

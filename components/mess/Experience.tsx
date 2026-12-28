@@ -1,8 +1,10 @@
 "use client";
 
 // The front door. The visitor lands in the middle of their own mess, taps the
-// line that sounds like them, answers two quick questions, and gets one move
-// they can make this week. Then: a call (or a text) in three fields.
+// line that sounds like them, answers one or two quick questions, and gets the
+// problem named plus one move they can make this week. Then: a call (or a
+// text) in three fields. Anyone whose mess isn't on a note can say it in
+// their own words instead.
 //
 // Everything they read and tap is ordinary DOM. The 3D paper storm behind it
 // (./field) is loaded on its own and is decoration: without WebGL, or with
@@ -13,6 +15,8 @@ import { CALL, SITE, getMove, type Note, type Trade } from "@/lib/site";
 import type { FieldApi, FieldMode } from "./field";
 
 type Step = "pile" | "ask" | "trade" | "move" | "call" | "sent";
+
+const TEL = CALL.phone.replace(/[^\d+]/g, "");
 
 const MODE: Record<Step, FieldMode> = {
   pile: "storm",
@@ -72,7 +76,9 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
   const moved = useRef(false);
 
   const problem = note ? SITE.problems[note.problem] : null;
-  const move = note && answer && trade ? getMove(note.problem, answer, trade) : null;
+  const move = note && answer && trade ? getMove(note, answer, trade) : null;
+  // a note that already says its answer skips the question
+  const path: Step[] = note?.answer ? ["trade", "move"] : ["ask", "trade", "move"];
   const rocketStep = step === "move" || step === "call" || step === "sent";
 
   // Tell the 3D scene where on the page the rocket should come together.
@@ -191,8 +197,8 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
   function pick(n: Note, el: Element) {
     burstAt(el);
     setNote(n);
-    setAnswer("");
-    go("ask");
+    setAnswer(n.answer ?? "");
+    go(n.answer ? "trade" : "ask");
   }
 
   function reset() {
@@ -204,6 +210,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
 
   function back() {
     if (step === "ask") reset();
+    else if (step === "trade" && note?.answer) reset();
     else if (step === "trade") go("ask");
     else if (step === "move") go("trade");
     else if (step === "call") go(move ? "move" : "pile");
@@ -247,6 +254,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
           note: note?.id ?? "",
           answer,
           trade: trade?.key ?? "",
+          said: String(fd.get("said") ?? ""),
           source: start === "call" ? "start" : "home",
           website: String(fd.get("website") ?? ""),
         }),
@@ -264,7 +272,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
     }
   }
 
-  const dots = step === "ask" ? 1 : step === "trade" ? 2 : step === "move" ? 3 : 0;
+  const dots = path.indexOf(step) + 1;
   const topBar = (
     <div className="mb-5 flex items-center gap-4">
       <button
@@ -276,7 +284,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
       </button>
       {dots > 0 && (
         <div className="flex gap-1.5" aria-hidden>
-          {[1, 2, 3].map((d) => (
+          {path.map((_, i) => i + 1).map((d) => (
             <span key={d} className={`h-1.5 rounded-full transition-all ${d <= dots ? "w-7 bg-accent" : "w-3 bg-ink/25"}`} />
           ))}
         </div>
@@ -332,14 +340,15 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
       {nav}
 
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-10 pt-3 sm:px-8 lg:justify-center lg:pb-16 lg:pt-6">
-        <div className="w-full max-w-[40rem]">
+        <div className="mess-read w-full max-w-[40rem]">
           {step === "pile" && (
             <div key="pile" className="mess-panel">
-              <p className="font-display text-xl font-bold text-sub sm:text-2xl">{SITE.hero.lead}</p>
+              <div className="mess-shade">
+              <p className="font-display text-xl font-bold text-ink/85 sm:text-2xl">{SITE.hero.lead}</p>
               <h1
                 ref={headRef}
                 tabIndex={-1}
-                className={`${h2} mt-1 text-[clamp(2.7rem,11.5vw,5.6rem)] leading-[0.95]`}
+                className={`${h2} mt-1 text-[clamp(2.6rem,11vw,5.6rem)] leading-[0.95]`}
               >
                 {SITE.hero.question.before}
                 <span className="mess-word">
@@ -348,15 +357,16 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                 </span>
                 {SITE.hero.question.after}
               </h1>
-              <p className="mt-5 flex items-center gap-2 text-base font-medium text-sub sm:text-lg">
+              <p className="mt-4 flex items-center gap-2 text-base font-semibold text-ink/85 sm:mt-5 sm:text-lg">
                 <span className="animate-nudge text-accent" aria-hidden>
                   ↓
                 </span>
                 {SITE.hero.hint}
               </p>
-              <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+              </div>
+              <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
                 {SITE.notes.map((n, i) => (
-                  <li key={n.id} className={i >= 6 ? "hidden sm:block" : undefined}>
+                  <li key={n.id}>
                     <button
                       type="button"
                       className="scrap"
@@ -367,17 +377,25 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                     </button>
                   </li>
                 ))}
+                {/* the tenth scrap is blank: their mess, in their own words */}
+                <li className="sm:col-span-3">
+                  <button type="button" className="scrap-ghost" onClick={() => go("call")}>
+                    <span className="text-ink/70">{SITE.hero.skip}</span>
+                    <span className="font-bold text-ink">
+                      {SITE.hero.skipCta} <span aria-hidden>→</span>
+                    </span>
+                  </button>
+                </li>
               </ul>
-              <p className="mt-6 text-sm text-sub">
-                {SITE.hero.skip}{" "}
-                <button
-                  type="button"
-                  onClick={() => go("call")}
-                  className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent"
+              <div className="mess-shade mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-ink/20 pt-4">
+                <p className="text-[0.95rem] leading-snug text-ink/80">{SITE.hero.what}</p>
+                <a
+                  href="#how"
+                  className="whitespace-nowrap text-[0.95rem] font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent"
                 >
-                  {SITE.hero.skipCta}
-                </button>
-              </p>
+                  {SITE.hero.more} <span aria-hidden>↓</span>
+                </a>
+              </div>
             </div>
           )}
 
@@ -385,18 +403,11 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
             <div key="ask" className="mess-panel">
               {topBar}
               <p className="scrap scrap-pin">{note.text}</p>
-              <h2 ref={headRef} tabIndex={-1} className={`${h2} mt-4 text-[clamp(2.3rem,9.5vw,4.4rem)] leading-[0.98]`}>
-                {problem.verdict.before}
-                <span className="mess-word">
-                  {problem.verdict.mark}
-                  <Scribble />
-                </span>
-                {problem.verdict.after}
+              <h2 ref={headRef} tabIndex={-1} className={`${h2} mt-5 text-[clamp(2.1rem,8.6vw,3.8rem)] leading-[1]`}>
+                {problem.question}
               </h2>
-              <p className="mt-4 max-w-md text-lg leading-snug text-sub">{problem.line}</p>
-              <p className="mt-7 font-display text-2xl font-bold text-ink">{problem.question}</p>
               {"options" in problem ? (
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
                   {problem.options.map((o) => (
                     <button
                       key={o.key}
@@ -412,7 +423,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                   ))}
                 </div>
               ) : (
-                <div className="mt-3">
+                <div className="mt-6">
                   <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
                     {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
                       <button
@@ -430,7 +441,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                       </button>
                     ))}
                   </div>
-                  <div className="mt-2 flex justify-between text-sm font-medium text-sub">
+                  <div className="mt-2 flex justify-between text-sm font-medium text-ink/80">
                     <span>1 · {problem.scale.low}</span>
                     <span>{problem.scale.high} · 10</span>
                   </div>
@@ -463,18 +474,25 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
             </div>
           )}
 
-          {step === "move" && move && (
+          {step === "move" && move && note && problem && (
             <div key="move" className="mess-panel">
               {topBar}
-              <h2 ref={headRef} tabIndex={-1} className="sr-only outline-none">
-                {SITE.move.eyebrow}
+              <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(1.9rem,7.6vw,3rem)] leading-[1.02]`}>
+                {problem.verdict.before}
+                <span className="mess-word">
+                  {problem.verdict.mark}
+                  <Scribble />
+                </span>
+                {problem.verdict.after}
               </h2>
+              <p className="mb-7 mt-3 max-w-md text-[1.05rem] leading-snug text-ink/80">{note.line}</p>
               {moveCard}
-              <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <p className="mt-8 max-w-md text-[1.02rem] leading-snug text-ink">{SITE.move.next}</p>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <button type="button" className="btn btn-primary btn-big" onClick={() => go("call")}>
                   {SITE.move.cta} <span aria-hidden>→</span>
                 </button>
-                <p className="text-sm font-medium text-sub">{SITE.move.ctaNote}</p>
+                <p className="text-sm font-medium text-ink/75">{SITE.move.ctaNote}</p>
               </div>
               <button
                 type="button"
@@ -492,15 +510,15 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.2rem,9vw,4rem)] leading-[0.98]`}>
                 {SITE.call.title}
               </h2>
-              <p className="mt-3 text-lg text-sub">{SITE.call.sub}</p>
+              <p className="mt-3 text-lg text-ink/80">{SITE.call.sub}</p>
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1.5 block text-sm font-semibold text-sub">{SITE.call.name}</span>
+                  <span className="mb-1.5 block text-sm font-semibold text-ink/85">{SITE.call.name}</span>
                   <input name="name" autoComplete="given-name" maxLength={80} required className="input !py-3 !text-base" />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-sm font-semibold text-sub">{SITE.call.phone}</span>
+                  <span className="mb-1.5 block text-sm font-semibold text-ink/85">{SITE.call.phone}</span>
                   <input
                     name="phone"
                     type="tel"
@@ -512,6 +530,15 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                   />
                 </label>
               </div>
+
+              {!note && (
+                <label className="mt-3 block">
+                  <span className="mb-1.5 block text-sm font-semibold text-ink/85">
+                    {SITE.call.said} <span className="font-normal text-ink/60">{SITE.call.saidHint}</span>
+                  </span>
+                  <input name="said" maxLength={200} autoComplete="off" className="input !py-3 !text-base" />
+                </label>
+              )}
 
               <div className="mt-4 grid grid-cols-2 gap-2.5" role="group" aria-label={SITE.call.title}>
                 {(["call", "text"] as const).map((k) => (
@@ -528,7 +555,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
               </div>
 
               <div className="mt-4" role="group" aria-labelledby="best-time">
-                <p id="best-time" className="mb-1.5 text-sm font-semibold text-sub">
+                <p id="best-time" className="mb-1.5 text-sm font-semibold text-ink/85">
                   {SITE.call.timeLabel}
                 </p>
                 <div className="grid grid-cols-3 gap-2.5">
@@ -558,10 +585,22 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
               <button type="submit" disabled={busy} className="btn btn-primary btn-big mt-6 w-full justify-center disabled:opacity-60 sm:w-auto">
                 {busy ? SITE.call.sending : SITE.call.submit} {!busy && <span aria-hidden>→</span>}
               </button>
-              <p className="mt-3 text-sm text-sub">
+              <p className="mt-3 text-sm text-ink/75">
                 {SITE.call.who} {SITE.call.fine}
               </p>
               {CALL.priceLine && <p className="mt-1 text-sm text-sub">{CALL.priceLine}</p>}
+              {CALL.phone && (
+                <p className="mt-3 text-sm text-sub">
+                  {SITE.call.direct}{" "}
+                  <a href={`sms:${TEL}`} className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4">
+                    Text
+                  </a>{" "}
+                  or{" "}
+                  <a href={`tel:${TEL}`} className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4">
+                    call {CALL.phone}
+                  </a>
+                </p>
+              )}
 
               {CALL.caller.name && (
                 <div className="mt-6 flex items-center gap-3">
@@ -577,7 +616,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                 <p className="eyebrow">{SITE.call.stepsTitle}</p>
                 <ol className="mt-3 space-y-2">
                   {SITE.call.steps.map((s, i) => (
-                    <li key={s} className="flex gap-3 text-[0.98rem] text-sub">
+                    <li key={s} className="flex gap-3 text-[0.98rem] text-ink/80">
                       <span className="font-display font-extrabold text-accent">{i + 1}</span>
                       {s}
                     </li>
@@ -592,7 +631,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.6rem,11vw,5rem)] leading-[0.95]`}>
                 {SITE.sent.title(firstName)}
               </h2>
-              <p className="mt-4 text-xl text-sub">{SITE.sent.line(prefer)}</p>
+              <p className="mt-4 text-xl text-ink/85">{SITE.sent.line(prefer)}</p>
               {CALL.bookingUrl && (
                 <a href={CALL.bookingUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-big mt-6">
                   {SITE.sent.book} <span aria-hidden>→</span>
@@ -600,7 +639,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
               )}
               {moveCard ? (
                 <>
-                  <p className="mb-5 mt-9 font-medium text-sub">{SITE.sent.keep}</p>
+                  <p className="mb-5 mt-9 font-medium text-ink/80">{SITE.sent.keep}</p>
                   {moveCard}
                 </>
               ) : (
@@ -611,6 +650,14 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                 >
                   {SITE.sent.noMove}
                 </button>
+              )}
+              {start === "pile" && (
+                <a
+                  href="#how"
+                  className="mt-8 inline-block font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent"
+                >
+                  {SITE.sent.more} <span aria-hidden>↓</span>
+                </a>
               )}
             </div>
           )}

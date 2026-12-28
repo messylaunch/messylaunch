@@ -59,9 +59,6 @@ const COLLAR = 4;
 const FLAME = 5;
 const NONE = 255;
 
-// size of one rocket tile, as a share of the rocket's half-height
-const TILE = 0.086;
-
 // deterministic randomness, so the storm looks the same on every load
 function mulberry(seed: number) {
   let a = seed;
@@ -184,28 +181,52 @@ export function createField(canvas: HTMLCanvasElement, opts: FieldOptions): Fiel
     o1[i] = rnd() + rnd() - 1;
     o2[i] = rnd() + rnd() - 1;
     lag[i] = rnd();
-    tilt[i] = (rnd() - 0.5) * 0.5;
+    tilt[i] = (rnd() - 0.5) * 0.3;
 
     const pick = rnd();
     const c = pick < 0.5 ? paper : pick < 0.64 ? accent : pick < 0.76 ? blue : ghost;
     hr[i] = cr[i] = c.r;
     hg[i] = cg[i] = c.g;
     hb[i] = cb[i] = c.b;
+  }
 
-    if (i < rocketCount) {
-      // rejection-sample a spot inside the rocket silhouette
-      for (let tries = 0; tries < 60; tries++) {
-        const x = rnd() * 1.3 - 0.65;
-        const y = rnd() * 2 - 1;
-        const r = rocketRegion(x, y);
-        if (r !== NONE) {
-          tx[i] = x;
-          ty[i] = y;
-          tz[i] = (rnd() - 0.5) * 0.12;
-          region[i] = r;
-          break;
-        }
-      }
+  // The rocket is laid out as a brick grid sized to the number of scraps, so
+  // the silhouette fills edge to edge with no holes on any screen. Whatever is
+  // left over after the body is built becomes the flame.
+  const solid = (x: number, y: number) => {
+    const r = rocketRegion(x, y);
+    return r === FLAME ? NONE : r;
+  };
+  let area = 0;
+  for (let y = -0.62; y <= 1; y += 0.02) {
+    for (let x = -0.66; x <= 0.66; x += 0.02) if (solid(x, y) !== NONE) area += 0.0004;
+  }
+  const gap = Math.sqrt(area / (rocketCount * 0.8));
+  const tile = gap * 1.22; // tiles overlap their neighbours a little
+  let slot = 0;
+  for (let row = 0, y = 1 - gap / 2; y > -0.64; y -= gap, row++) {
+    const shift = row % 2 ? gap / 2 : 0;
+    for (let k = -Math.ceil(0.66 / gap); k * gap + shift <= 0.66; k++) {
+      const x = k * gap + shift;
+      const r = solid(x, y);
+      if (r === NONE || slot >= rocketCount) continue;
+      tx[slot] = x;
+      ty[slot] = y;
+      tz[slot] = (rnd() - 0.5) * 0.05;
+      region[slot] = r;
+      slot++;
+    }
+  }
+  for (; slot < rocketCount; slot++) {
+    for (let tries = 0; tries < 40; tries++) {
+      const x = rnd() * 0.36 - 0.18;
+      const y = -1 + rnd() * 0.48;
+      if (rocketRegion(x, y) !== FLAME) continue;
+      tx[slot] = x;
+      ty[slot] = y;
+      tz[slot] = (rnd() - 0.5) * 0.12;
+      region[slot] = FLAME;
+      break;
     }
   }
 
@@ -308,7 +329,7 @@ export function createField(canvas: HTMLCanvasElement, opts: FieldOptions): Fiel
     t += dt;
     const m = MODES[mode];
     const assembling = mode === "rocket" || mode === "launch";
-    const bitSize = ((padH * viewH) / 2) * TILE;
+    const bitSize = ((padH * viewH) / 2) * tile;
     const decay = Math.exp(-m.damp * dt);
     const reach = Math.max(1.3, Math.min(viewW, viewH) * 0.22);
     const cxw = (ptrX * viewW) / 2;
@@ -366,8 +387,8 @@ export function createField(canvas: HTMLCanvasElement, opts: FieldOptions): Fiel
         rx[i] -= rx[i] * ease;
         ry[i] -= ry[i] * ease;
         rz[i] += (tilt[i] - rz[i]) * ease;
-        bw = bitSize * (0.8 + lag[i] * 0.5);
-        bh = bitSize * (0.8 + (1 - lag[i]) * 0.5);
+        bw = bitSize * (0.96 + lag[i] * 0.3);
+        bh = bitSize * (0.96 + (1 - lag[i]) * 0.3);
       } else {
         const spin = assembling ? MODES.calm.spin : m.spin;
         rx[i] += sx[i] * spin * dt;
@@ -411,7 +432,7 @@ export function createField(canvas: HTMLCanvasElement, opts: FieldOptions): Fiel
   function settle() {
     const m = MODES[mode];
     const assembling = mode === "rocket" || mode === "launch";
-    const bitSize = ((padH * viewH) / 2) * TILE;
+    const bitSize = ((padH * viewH) / 2) * tile;
     for (let i = 0; i < N; i++) {
       aim(i, m.speed);
       px[i] = target[0];
