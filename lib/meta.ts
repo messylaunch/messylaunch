@@ -40,3 +40,8 @@ export function isOverdue(d: Date | string | null | undefined) {
 export function daysSince(d: Date | number) {
   return Math.floor((Date.now() - new Date(d).getTime()) / (24 * 60 * 60 * 1000));
 }
+
+/** "2026-12-29" for today, or for `daysAgo` days back (UTC). */
+export function dayStamp(daysAgo = 0) {
+  return new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}

@@ -7,9 +7,12 @@
 // Ground rules for anything written here:
 //   • The reader of `/` is already good at their work and already has
 //     customers. Never talk to them like they're starting out.
-//   • The reader of `/first` (SITE.first) is good at something and isn't paid
-//     for it yet. That page is theirs; nothing for them goes on the main stage
-//     beyond one quiet link.
+//   • The reader of `/first` (SITE.first) is good at something, or knows a lot
+//     about something, and isn't paid for it yet. That page is theirs; nothing
+//     for them goes on the main stage beyond one quiet link. The line we hold:
+//     someone has asked them for help at least once.
+//   • `/kit` sells the plan without the calls. Its price and its Buy button
+//     come from Mission Control (lib/settings.ts), never from this file.
 //   • No invented proof: no testimonials, numbers, or guarantees that aren't real.
 //   • Short. If a line needs a second sentence, it's probably two lines.
 
@@ -53,13 +56,11 @@ export const CALL = {
   // after someone leaves their number.
   bookingUrl: process.env.NEXT_PUBLIC_BOOKING_URL ?? "",
   // The panel's #1 ask before giving a phone number was a name and a face.
-  // Fill these in to show them next to the form.
+  // The owner sets these in Mission Control → Settings (lib/settings.ts); the
+  // values here are only what shows before anything has been saved.
   caller: { name: "", photoUrl: "" },
-  // A number people can text or call themselves, e.g. "+1 555 010 0100".
-  // Empty hides it. (Several owners in the panel wanted to reach out first.)
+  // A number people can text or call themselves. Same: set in Settings.
   phone: "",
-  // Leave empty to keep price off the page; any text here shows under the form.
-  priceLine: "",
 };
 
 // How long the work together runs, and the two ways to do it. Prices stay off
@@ -374,7 +375,7 @@ export const SITE = {
     phone: "Phone number",
     said: "What's loudest right now?",
     saidHint: "One line is plenty. Optional.",
-    prefer: { call: "Call me", text: "Text me first" },
+    prefer: { text: "Text me first", call: "Call me" },
     timeLabel: "Best time",
     times: [
       { key: "morning", label: "Morning" },
@@ -384,7 +385,10 @@ export const SITE = {
     submit: "Plan my next two moves",
     sending: "Sending…",
     fine: "We only use this to reach you about the call.",
+    consent: "Sending this means we can call or text you about it. Reply STOP and we stop.",
+    privacy: "Privacy",
     who: "A real person reaches out.",
+    whoNamed: (name: string) => `${name} reaches out. A real person.`,
     direct: "Rather reach out yourself?",
     stepsTitle: "On the call",
     steps: [
@@ -396,6 +400,7 @@ export const SITE = {
       name: "Add your first name.",
       phone: "Add a phone number we can reach you on.",
       failed: "That didn't send. Try once more.",
+      down: "Our form is down for a moment. Give it a minute and try again.",
     },
   },
 
@@ -410,8 +415,14 @@ export const SITE = {
     plan: "One piece a week. That's the plan, not a promise about your sales.",
   },
 
-  // The plan without the calls. Not open yet: this only takes a number.
+  // The plan without the calls (/kit). Closed, the page takes a number for the
+  // day it opens. Open (a price and a payment link set in Mission Control), the
+  // same page shows the price and a Buy button.
   kit: {
+    meta: {
+      title: "The plan, on your own · MessyLaunch",
+      description: "One piece of your business side a week: the why, the small steps, and a check before you move on. No calls.",
+    },
     title: "The plan, on your own.",
     sub: "One piece a week: the why, the small steps, and a check before you move on. No calls. It isn't open yet. Leave your number and we'll text you the day it is.",
     want: { kit: "Text me when it opens", talk: "I'd rather talk first" },
@@ -419,6 +430,67 @@ export const SITE = {
     fine: "One text, the day it opens. Nothing else.",
     sent: "You're on the list. One text, the day it opens.",
     sentTalk: "You're on the list, and a real person will text you to set up a time.",
+    open: {
+      sub: "One piece a week: the why, the small steps, and a check before you move on. No calls. Start this week.",
+      buy: (price: string) => `Get the plan · ${price}`,
+      once: "One payment. Go at your own pace.",
+      refund: (days: number) => `Not for you? Tell us inside ${days} days and you get it all back.`,
+      after: `After you pay, you tell us your name and number and we text you your login. Within ${CALL.replyWithin}, usually much sooner.`,
+      talk: "Rather talk to a person first?",
+      talkCta: "Free call",
+    },
+    gets: {
+      eyebrow: "What you get",
+      title: "What a coach would hand you. Without the coach.",
+      items: [
+        { name: "Your board", line: "Eight quick questions, and the sixteen pieces of your business side are laid out: what's already in place, and what isn't." },
+        { name: "One move a week", line: "Picked for where you are and written for your kind of work. A short why, small steps, and a sentence to start from." },
+        { name: "A check before you move on", line: "The same list a coach looks at. A piece counts when it has left your phone: sent, posted, pinned, or said out loud." },
+        { name: "Quick help", line: "Stuck? Type it the way you'd say it. You get the next small step and something to watch. It points the way. The answer stays yours." },
+      ],
+    },
+    not: {
+      title: "What it doesn't include.",
+      items: ["Calls.", "A person reading your work.", "Anyone chasing you."],
+      after: "That's coaching. You can add it whenever you want.",
+    },
+    sample: {
+      eyebrow: "Try a week",
+      title: "Pick your work. See a real week.",
+      pick: "What's the work?",
+      which: "Which piece?",
+      mins: (n: number) => (n >= 120 ? "Takes two weeks" : `About ${n} minutes`),
+      check: "Before you move on, you check",
+      start: "A sentence to start from",
+    },
+    faq: {
+      title: "Fair questions.",
+      items: [
+        { q: "Is this a course?", a: "No. There's nothing to binge. Each week is one piece of your own business: a line in your bio, a price you can say, one way to book." },
+        { q: "How long does a week take?", a: "Most moves take under an hour. One takes two weeks. You go at your own pace." },
+        { q: "What if it isn't a business yet?", a: "Then your first three weeks are one thing, one price, and one person asked. The plan starts wherever you are." },
+        { q: "Can I add a coach later?", a: "Yes. Ask for a call from inside your plan." },
+        { q: "Will this get me customers?", a: "We can't promise that, and nobody honestly can. We promise the pieces: built, checked, and yours." },
+      ],
+    },
+    close: { title: "One piece this week.", closed: "Text me when it opens" },
+    // after paying: where to send the login
+    thanks: {
+      meta: { title: "You're in · MessyLaunch" },
+      title: "You're in.",
+      sub: `One more thing: where do we send your login? We text it to you within ${CALL.replyWithin}, usually much sooner.`,
+      email: "Email",
+      emailHint: "It's the name on your login.",
+      trade: "What's the work?",
+      tradeNone: "Pick one",
+      submit: "Send my login",
+      fine: "We match this to your payment, then text you a link that logs you in.",
+      sent: (name: string) => `Got it, ${name}.`,
+      sentLine: `Your login link is on its way by text. Within ${CALL.replyWithin}, usually much sooner.`,
+      notPaid: "Haven't paid yet?",
+      notPaidCta: "See the plan",
+      errors: { email: "Add an email address. It's the name on your login.", trade: "Pick the kind of work that's closest." },
+    },
   },
 
   sent: {
@@ -444,20 +516,6 @@ export const SITE = {
     after: "We work backwards from what you already do well, and build up the other three with you.",
   },
 
-  // The three "how it runs" cards the home page shows today. The walk-around,
-  // the weekly loop and the example plans below are written to replace them.
-  how: {
-    title: `${OFFER.weeks} weeks. Small steps. A real person.`,
-    cards: [
-      { name: "Learn the why", line: "Short lessons on why each piece works. Nothing to binge." },
-      { name: "Take one small step", line: "Then one small step in your own business. No template." },
-      {
-        name: "Never stuck alone",
-        line: "Stuck at 11pm? Quick help gives you the next small step and something to watch. A real person looks at what you turn in.",
-      },
-    ],
-  },
-
   // The walk-around: the whole board, to tap through before any call.
   walk: {
     eyebrow: "Walk around it",
@@ -472,7 +530,12 @@ export const SITE = {
     plan: `The lighter fill is the plan: one piece a week for ${OFFER.weeks} weeks. A plan, not a promise about your sales.`,
     legend: { now: "in place now", plan: `built in ${OFFER.weeks} weeks` },
     cta: "Plan my next two moves",
+    solo: "Or do it on your own",
     peek: "In place when:",
+    trade: "What's the work?",
+    reset: "Start over",
+    tapped: (n: number, of: number) => `${n} of ${of} in place`,
+    because: "Why this one first",
   },
 
   // How a week goes. This replaced the three "how it runs" cards.
@@ -485,11 +548,14 @@ export const SITE = {
       { name: "Turn in", line: "A screenshot, a link, a number. Proof it left your phone." },
       { name: "We write back", line: "A real person tells you what worked, one thing to fix, and makes the call: “Go with it.”" },
     ],
+    // without a coach, the fourth step is your own check
+    solo: { name: "Check it off", line: "The same list a coach looks at. When it has left your phone, it counts. Then pick the next one." },
     stuck: "Stuck at 11pm? Quick help gives you the next small step and something to watch. It points the way. The answer stays yours.",
     months: {
       title: "Four months are coming either way.",
       same: { name: "Without a plan", line: "Same bio. Same price. Same “I should really…”" },
       built: { name: "A piece a week", line: "Sixteen weeks. Up to sixteen pieces built, turned in, and looked at by a person." },
+      builtSolo: { name: "A piece a week", line: "Sixteen weeks. Up to sixteen pieces built and checked off, one at a time." },
       fine: "That's the plan. What it earns is up to your market, and we won't pretend otherwise.",
     },
   },
@@ -505,10 +571,87 @@ export const SITE = {
     foot: "Yours gets built on the call, around your actual business.",
   },
 
+  // Two ways to do the same plan. Prices come from Mission Control.
+  ways: {
+    eyebrow: "Two ways to do it",
+    title: "Same plan. Your pace, or with a push.",
+    coach: {
+      name: OFFER.coach.name,
+      line: "A real person reads what you turn in every week, tells you what worked and the one thing to fix, and makes the call with you.",
+      points: ["Your plan mapped with you on a call", "Every move looked at by a person", "Message your coach any time"],
+      cta: `Start with a ${CALL.free ? "free " : ""}call`,
+    },
+    solo: {
+      name: OFFER.solo.name,
+      line: "The same board and the same weekly moves, without the calls. You check your own work against the list a coach uses.",
+      points: ["Your board in eight quick questions", "One move a week, written for your kind of work", "Quick help when you're stuck"],
+      cta: "See the plan",
+      closed: "Not open yet",
+    },
+    fine: "Coaching goes faster because someone pushes, reads, and decides with you. The plan itself is the same.",
+  },
+
+  // "Talk to a person now": the instant call. Shown only while the owner has
+  // calls switched on in Mission Control.
+  talk: {
+    pill: (name: string) => (name ? `Talk to ${name} now` : "Talk to a person now"),
+    live: "On right now",
+    title: (name: string) => (name ? `${name} can call you right now.` : "We can call you right now."),
+    sub: "Leave your number and your phone rings in about a minute. A real person, no bots.",
+    name: "First name",
+    phone: "Phone number",
+    go: "Ring me",
+    going: "Ringing…",
+    fine: "We only use your number for this call.",
+    ringing: (name: string) => (name ? `Ringing ${name}…` : "Ringing…"),
+    seen: (name: string) => (name ? `${name} has it. One moment.` : "Someone has it. One moment."),
+    question: "While it rings: what's the one thing you want fixed this week?",
+    questionClient: "While it rings: what are you stuck on?",
+    questionHint: "Type it the way you'd say it. If we miss each other, this is the message we get.",
+    saved: "Saved",
+    joined: {
+      title: (name: string) => (name ? `${name} is calling you now.` : "We're calling you now."),
+      line: "Pick up. It'll be a number you don't know yet.",
+      video: "Rather see a face? Join on video",
+      missed: "Didn't get the call?",
+    },
+    missed: {
+      title: "Couldn't get to the phone in time.",
+      line: (name: string) => `Your message is with ${name || "us"}. How should we get back to you?`,
+    },
+    left: { title: "No problem.", line: "Want us to get back to you instead?" },
+    when: { morning: "Morning", afternoon: "Afternoon", evening: "Evening" },
+    whenAsk: "When's good?",
+    closed: { title: "Not on the phone right now." },
+    busy: { title: "On another call right now." },
+    message: "What's the one thing you want fixed? Leave it here and it gets read.",
+    follow: {
+      text: "Text me back",
+      time: "Call me at a better time",
+      book: "Pick a time on the calendar",
+      none: "No thanks",
+      send: "Done",
+    },
+    done: {
+      text: (name: string) => `Done. ${name || "A real person"} will text you within ${CALL.replyWithin}.`,
+      time: (when: string) => `Done. We'll call you in the ${when}.`,
+      none: "All good. The door's open whenever you want it.",
+      talked: "Good talking with you.",
+    },
+    hang: "Never mind",
+    close: "Close",
+    portal: { pill: "Talk to your coach now", title: "Your coach can call you right now." },
+    errors: {
+      name: "Add your first name.",
+      phone: "Add a phone number we can call.",
+      failed: "That didn't go through. Try once more.",
+      slow: "Give it a minute before trying again.",
+    },
+  },
+
   // ----- /first: for someone who's good at something and isn't paid for it yet -----
   first: {
-    // false until app/first/page.tsx exists: it hides the quiet link on the home stage
-    open: false,
+    open: true,
     meta: {
       title: "Not getting paid for it yet? Start here · MessyLaunch",
       description: "You've got the skill. Tap what's in the way and get the first small move toward one person paying you for one thing.",
@@ -517,12 +660,15 @@ export const SITE = {
     question: { before: "What's in the ", mark: "way", after: "?" },
     hint: "Tap the one that sounds like you.",
     what: "One thing. One price. One person asked. Whatever they say, you'll finally know.",
+    // The first six are what a phone shows before any scrolling.
     notes: [
       { id: "s1", piece: "thing", text: "People say I should sell this.", line: "They're telling you there's a business in it. It needs one thing they can buy." },
+      { id: "s8", piece: "thing", text: "I know a lot. No idea what I'd sell.", line: "Knowing a lot isn't the product. One result, for one kind of person, is." },
       { id: "s2", piece: "price", text: "People offer to pay. I say no.", line: "The demand is already there. What's missing is a number you can say." },
-      { id: "s3", piece: "price", text: "I charge friends sometimes.", line: "You've been paid. Now it needs a real price, the same for everyone." },
       { id: "s4", piece: "price", text: "No idea what to charge.", line: "Nobody does at first. You find the number by saying one." },
+      { id: "s9", piece: "yes", text: "I want to build a community.", line: "A community is the first ten people you've helped. It starts with one of them saying yes." },
       { id: "s5", piece: "yes", text: "Got the gear. No customers.", line: "You're ready. It takes one person asked, not a hundred followers." },
+      { id: "s3", piece: "price", text: "I charge friends sometimes.", line: "You've been paid. Now it needs a real price, the same for everyone." },
       { id: "s6", piece: "list", text: "Sold a few. Then nothing.", line: "A few people already said yes. They're where the next ones come from." },
       { id: "s7", piece: "check", text: "Am I even allowed to?", line: "Good thing to ask before you take anyone's money." },
     ] satisfies FirstNote[],
@@ -543,8 +689,26 @@ export const SITE = {
     next: "One thing, one price, one person asked. Three weeks, and then you know if it's real.",
     cta: "Text me when the plan opens",
     ctaNote: "The do-it-yourself plan isn't open yet. One text when it is.",
+    // once the plan can be bought, the same button sells it
+    ctaOpen: "Do these three weeks",
+    ctaOpenNote: (price: string) => `The plan, on your own. ${price}, one payment.`,
     home: { text: "Already have customers?", cta: "This way" },
     examplesTitle: "What the first weeks could look like.",
+    // a community, a course, a product: all real, all later
+    later: {
+      eyebrow: "The order matters",
+      title: "The community comes after the first yes.",
+      steps: [
+        { name: "One person", line: "One thing, one price, one person asked. Three weeks, and you know if it's real." },
+        { name: "Ten people", line: "The first ten you've helped, in one place. That's your community. It was never the followers." },
+        { name: "A product", line: "Whatever you've done the same way three times. Build it then, when you know what goes in it." },
+      ],
+    },
+    // the line we hold, said plainly
+    notYet: {
+      title: "One honest thing.",
+      line: "This works when someone has already asked you for help with it, even once. If nobody has yet, help three people for free first. Come back the day one of them asks what you charge.",
+    },
   },
 
   isnt: {
@@ -559,7 +723,17 @@ export const SITE = {
     cta: "Plan my next two moves",
   },
 
-  footer: { strip: "bring the mess" },
+  footer: {
+    strip: "bring the mess",
+    pages: [
+      { href: "/kit", label: "On your own" },
+      { href: "/first", label: "Not paid for it yet?" },
+    ],
+    links: [
+      { href: "/privacy", label: "Privacy" },
+      { href: "/terms", label: "Terms" },
+    ],
+  },
 
   notFound: {
     title: "That page isn't here.",
@@ -698,7 +872,17 @@ export const PROBLEM_LABEL: Record<string, string> = {
   AWARENESS: "Awareness",
   MEETINGS: "Meetings",
   MONEY: "Money",
+  WORK: "The work",
 };
+
+export function findFirstNote(id: string): FirstNote | undefined {
+  return SITE.first.notes.find((n) => n.id === id);
+}
+
+/** A ?from= tag off a link, cleaned up. "ig-quiet-week" style: letters, numbers, dashes. */
+export function cleanTag(v: unknown): string {
+  return typeof v === "string" ? v.toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32) : "";
+}
 
 export function findNote(id: string): Note | undefined {
   return SITE.notes.find((n) => n.id === id);

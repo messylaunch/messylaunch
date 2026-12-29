@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { setLeadStatus } from "@/lib/actions";
-import { fmtDate } from "@/lib/meta";
+import { ALL_KEYS } from "@/lib/board";
+import { dayStamp, fmtDate } from "@/lib/meta";
 import { CALL, PROBLEM_LABEL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +21,25 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
   PASSED: { label: "Passed", color: "bg-card2 text-sub border-line" },
 };
 
+// What they asked for. Older rows have no kind: they were all call requests.
+const KIND_META: Record<string, { label: string; color: string; hint: string }> = {
+  CALL: { label: "Wants a call", color: "bg-accent/15 text-accent border-accent/30", hint: "" },
+  LIST: { label: "On the list", color: "bg-info/15 text-info border-info/30", hint: "Text them the day the plan opens." },
+  NOW: { label: "Asked to talk now", color: "bg-warn/15 text-warn border-warn/30", hint: "They tried the instant call." },
+  PAID: { label: "Says they paid", color: "bg-ok/15 text-ok border-ok/30", hint: "Check your payment account for their name, then make them a client and text them the login link." },
+};
+
+const STEPS: { key: string; label: string }[] = [
+  { key: "land", label: "Landed" },
+  { key: "tap", label: "Tapped a note" },
+  { key: "move", label: "Saw a move" },
+  { key: "board", label: "Used the board" },
+  { key: "form", label: "Opened the form" },
+  { key: "sent", label: "Sent it" },
+  { key: "call", label: "Asked to talk now" },
+];
+const DOOR_LABEL: Record<string, string> = { main: "Home", first: "Not paid yet", kit: "The plan" };
+
 function Fact({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={`rounded-xl border border-line bg-card2/60 p-3 ${wide ? "sm:col-span-2" : ""}`}>
@@ -29,27 +50,97 @@ function Fact({ label, children, wide = false }: { label: string; children: Reac
 }
 
 export default async function LeadsPage() {
-  const leads = await db.lead.findMany({ orderBy: { createdAt: "desc" } });
+  const since = dayStamp(30);
+  const [leads, counts] = await Promise.all([
+    db.lead.findMany({ orderBy: { createdAt: "desc" }, take: 200 }),
+    db.funnelCount.findMany({ where: { day: { gte: since } } }).catch(() => []),
+  ]);
+
+  // one row per link tag + page, a column per step
+  const rows = new Map<string, { tag: string; door: string; steps: Record<string, number> }>();
+  for (const c of counts) {
+    const key = `${c.tag}|${c.door}`;
+    const row = rows.get(key) ?? { tag: c.tag, door: c.door, steps: {} };
+    row.steps[c.step] = (row.steps[c.step] ?? 0) + c.count;
+    rows.set(key, row);
+  }
+  const funnel = [...rows.values()].sort((a, b) => (b.steps.land ?? 0) - (a.steps.land ?? 0)).slice(0, 12);
+  const fresh = leads.filter((l) => l.status === "NEW").length;
 
   return (
     <div className="mx-auto max-w-4xl">
       <h1 className="font-display text-3xl font-black text-ink">Call requests 📞</h1>
       <p className="mt-1 text-sub">
-        Everyone who asked for a call or a text on the site. The site tells them they&apos;ll hear back within {CALL.replyWithin}.
+        Everyone who left a number on the site. The site tells them they&apos;ll hear back within {CALL.replyWithin}.
+        {fresh > 0 && <span className="font-semibold text-accent"> {fresh} waiting on you.</span>}
       </p>
 
-      <div className="mt-8 space-y-4">
+      {/* where people came from */}
+      <details className="card mt-6 p-5" open={funnel.length > 0 && leads.length < 4}>
+        <summary className="cursor-pointer font-display text-lg font-bold text-ink">Where people came from · last 30 days</summary>
+        {funnel.length === 0 ? (
+          <p className="mt-3 text-sm text-faint">
+            No visits counted yet. Put <span className="font-mono text-sub">?from=a-short-name</span> on the end of any link you post (for
+            example <span className="font-mono text-sub">messylaunch.com/?note=m1&amp;from=ig-how-much</span>) and each one gets its own row here.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[34rem] text-left text-sm">
+              <thead>
+                <tr className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-faint">
+                  <th className="py-2 pr-3 font-medium">Link</th>
+                  <th className="py-2 pr-3 font-medium">Page</th>
+                  {STEPS.map((s) => (
+                    <th key={s.key} className="py-2 pr-3 text-right font-medium">
+                      {s.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {funnel.map((r) => (
+                  <tr key={`${r.tag}|${r.door}`}>
+                    <td className="py-2 pr-3 font-mono text-xs text-ink">{r.tag === "direct" ? "no tag" : r.tag}</td>
+                    <td className="py-2 pr-3 text-sub">{DOOR_LABEL[r.door] ?? r.door}</td>
+                    {STEPS.map((s) => (
+                      <td key={s.key} className={`py-2 pr-3 text-right tabular-nums ${r.steps[s.key] ? "text-ink" : "text-faint"}`}>
+                        {r.steps[s.key] ?? 0}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-xs text-faint">
+              Counts of visits, once per visit per step. Nothing here identifies anyone. Tag a link with{" "}
+              <span className="font-mono">?from=a-short-name</span> to give it its own row.
+            </p>
+          </div>
+        )}
+      </details>
+
+      <div className="mt-6 space-y-4">
         {leads.length === 0 && (
           <p className="text-sm text-faint">Nothing yet — requests land here the moment someone sends the form.</p>
         )}
         {leads.map((lead) => {
           const status = STATUS_META[lead.status] ?? STATUS_META.NEW;
           const old = lead.stage in OLD_STAGE;
-          const wantsText = !old && (lead.description ?? "").includes("Reach by text");
+          const kind = old ? null : (KIND_META[lead.kind ?? "CALL"] ?? KIND_META.CALL);
+          const wantsText = !old && !(lead.description ?? "").includes("Reach by call");
+          const have = lead.have ? lead.have.split(",").filter(Boolean) : [];
+          const toClient = new URLSearchParams({
+            name: lead.name,
+            email: lead.email,
+            phone: lead.phone ?? "",
+            trade: lead.trade ?? "",
+            start: lead.kind === "PAID" || lead.kind === "LIST" ? "SOLO" : "COACHED",
+            lead: lead.id,
+          });
           return (
-            <div key={lead.id} className="card p-5">
-              <div className="flex flex-wrap items-center gap-3">
-                <div>
+            <div key={lead.id} className={`card p-5 ${lead.kind === "PAID" && lead.status === "NEW" ? "!border-ok/60" : ""}`}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <div className="min-w-0">
                   <p className="font-display text-lg font-bold text-ink">{old ? lead.businessName : lead.name}</p>
                   <p className="text-sm text-faint">
                     {old && <>{lead.name} · </>}
@@ -58,7 +149,7 @@ export default async function LeadsPage() {
                         <a className="underline hover:text-accent" href={`${wantsText ? "sms" : "tel"}:${lead.phone}`}>
                           {lead.phone}
                         </a>
-                        {wantsText && <> (wants a text first)</>}
+                        {wantsText && lead.kind !== "PAID" && lead.kind !== "NOW" && <> (text first)</>}
                       </>
                     )}
                     {lead.phone && lead.email && <> · </>}
@@ -69,9 +160,15 @@ export default async function LeadsPage() {
                     )}
                   </p>
                 </div>
-                <span className={`ml-auto rounded-full border px-2.5 py-0.5 text-xs ${status.color}`}>{status.label}</span>
-                <span className="text-xs text-faint">{fmtDate(lead.createdAt)}</span>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {kind && <span className={`rounded-full border px-2.5 py-0.5 text-xs ${kind.color}`}>{kind.label}</span>}
+                  {lead.stage === "STARTING" && <span className="rounded-full border border-line bg-card2 px-2.5 py-0.5 text-xs text-sub">Not paid yet</span>}
+                  <span className={`rounded-full border px-2.5 py-0.5 text-xs ${status.color}`}>{status.label}</span>
+                  <span className="text-xs text-faint">{fmtDate(lead.createdAt)}</span>
+                </div>
               </div>
+
+              {kind?.hint && lead.status === "NEW" && <p className="mt-3 text-sm font-medium text-ink">{kind.hint}</p>}
 
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 {old ? (
@@ -83,15 +180,23 @@ export default async function LeadsPage() {
                   </>
                 ) : (
                   <>
-                    <Fact label="Loudest problem">{lead.messy ? (PROBLEM_LABEL[lead.messy] ?? lead.messy) : "Didn't pick one"}</Fact>
+                    <Fact label={lead.stage === "STARTING" ? "First piece" : "Loudest problem"}>
+                      {lead.messy ? (PROBLEM_LABEL[lead.messy] ?? lead.messy) : "Didn't pick one"}
+                    </Fact>
                     <Fact label="The work">{lead.businessName}</Fact>
                     {lead.description && <Fact label="What they told the site" wide>{lead.description}</Fact>}
                     {lead.goal && <Fact label="First move the site gave them" wide>{lead.goal}</Fact>}
+                    {have.length > 0 && (
+                      <Fact label="On the board">
+                        {have.length} of {ALL_KEYS.length} pieces ticked
+                      </Fact>
+                    )}
+                    {lead.tag && <Fact label="Came in on">{lead.tag}</Fact>}
                   </>
                 )}
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 {["NEW", "CONTACTED", "CONVERTED", "PASSED"].map((s) => (
                   <form key={s} action={setLeadStatus}>
                     <input type="hidden" name="leadId" value={lead.id} />
@@ -108,6 +213,21 @@ export default async function LeadsPage() {
                     </button>
                   </form>
                 ))}
+                {!old &&
+                  (lead.clientId ? (
+                    <Link href={`/admin/clients/${lead.clientId}`} className="ml-auto text-xs font-semibold text-ok underline underline-offset-4 hover:text-ink">
+                      Open their client page →
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`/admin/clients/new?${toClient}`}
+                      className={`ml-auto rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                        lead.kind === "PAID" ? "bg-accent text-accent-ink hover:-translate-y-0.5" : "border border-line text-ink hover:border-accent/50"
+                      }`}
+                    >
+                      Make them a client →
+                    </Link>
+                  ))}
               </div>
             </div>
           );

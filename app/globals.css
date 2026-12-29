@@ -326,6 +326,81 @@ button.piece[aria-pressed="true"] small { color: var(--accent); }
   color: var(--accent);
 }
 
+/* the weekly loop: the cards land one after another, once */
+.loop-step { animation: loop-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms); }
+@keyframes loop-in {
+  from { opacity: 0; transform: translateY(16px) rotate(-1.2deg); }
+  to { opacity: 1; transform: none; }
+}
+/* sixteen weeks: empty until the box scrolls into view, then they fill in order */
+.months-cell { opacity: 0.12; transform: scaleY(0.4); transform-origin: 50% 100%; }
+.months[data-seen="1"] .months-cell {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.3, 1.4, 0.6, 1);
+  transition-delay: calc(var(--i, 0) * 70ms + 150ms);
+}
+/* an example plan swaps in */
+.ex-panel { animation: panel-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+/* "talk to a person now": the pill, the panel, and the ring */
+.talk-pill {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: calc(100vw - 2rem);
+  border-radius: 999px;
+  border: 2px solid var(--accent);
+  background: var(--card);
+  color: var(--ink);
+  padding: 0.7rem 1.1rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.55);
+  animation: talk-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.talk-pill:hover { transform: translateY(-2px); background: var(--accent); color: var(--accent-ink); }
+.talk-pill:focus-visible, .talk-panel:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.talk-dot { position: relative; height: 0.6rem; width: 0.6rem; flex: none; border-radius: 999px; background: var(--ok); }
+.talk-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid var(--ok);
+  animation: talk-pulse 1.8s ease-out infinite;
+}
+.talk-panel {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 46;
+  width: min(23.5rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border-radius: 1.4rem;
+  border: 2px solid var(--accent);
+  background: var(--card);
+  color: var(--ink);
+  padding: 1.1rem 1.2rem 1.2rem;
+  box-shadow: 0 24px 60px -18px rgb(0 0 0 / 0.65);
+  animation: talk-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.talk-ring { height: 6px; overflow: hidden; border-radius: 999px; background: var(--line); }
+.talk-ring > span { display: block; height: 100%; width: 100%; transform-origin: 0 50%; background: var(--accent); animation: talk-drain linear forwards; }
+@keyframes talk-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+@keyframes talk-pulse { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes talk-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* the owner's ringing card */
+.ring-card { animation: ring-glow 1.2s ease-in-out infinite alternate; }
+@keyframes ring-glow { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } to { box-shadow: 0 0 0 8px transparent; } }
+
 /* details/summary niceties for curriculum folders */
 details.folder > summary { list-style: none; }
 details.folder > summary::-webkit-details-marker { display: none; }
@@ -686,6 +761,9 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   .animate-flame, .animate-nudge, .mess-flat span, .mess-panel { animation: none !important; }
   button.scrap { animation: none !important; }
   .scrap, .scrap-ghost, .opt, .heat, .piece, .pick, .gauge-fill { transition: none; }
+  .loop-step, .ex-panel, .talk-pill, .talk-panel, .talk-dot::after, .ring-card { animation: none !important; }
+  .talk-ring > span { animation: none !important; transform: scaleX(0.5); }
+  .months-cell { opacity: 1; transform: none; transition: none !important; }
   .mess-word path { animation: none; stroke-dashoffset: 0; }
   .mess-canvas, .mess-flat, .mess-veil { transition: none; }
 }

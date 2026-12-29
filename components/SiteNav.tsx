@@ -68,7 +68,12 @@ export function SiteFooter() {
           </div>
           <p className="mt-2 text-sm text-sub">{SITE.tagline}</p>
         </div>
-        <div className="flex items-center gap-5 text-sm">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
+          {SITE.footer.pages.map((l) => (
+            <Link key={l.href} href={l.href} className="text-sub transition hover:text-accent">
+              {l.label}
+            </Link>
+          ))}
           <Link href="/login" className="text-sub transition hover:text-accent">
             {SITE.nav.login}
           </Link>
@@ -78,8 +83,15 @@ export function SiteFooter() {
           <ThemeToggle />
         </div>
       </div>
-      <div className="border-t border-line py-4 text-center font-mono text-[0.65rem] uppercase tracking-[0.3em] text-faint">
-        {SITE.name} · {SITE.footer.strip}
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-line px-5 py-4 font-mono text-[0.65rem] uppercase tracking-[0.3em] text-faint">
+        <span>
+          {SITE.name} · {SITE.footer.strip}
+        </span>
+        {SITE.footer.links.map((l) => (
+          <Link key={l.href} href={l.href} className="transition hover:text-ink">
+            {l.label}
+          </Link>
+        ))}
       </div>
     </footer>
   );

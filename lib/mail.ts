@@ -28,3 +28,32 @@ export async function sendLoginEmail(to: string, link: string, opts: { invite?: 
   });
   if (!res.ok) throw new Error(`Resend failed: ${res.status} ${await res.text()}`);
 }
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+
+// A short "something needs you" email to the owner. It says what happened and
+// links to Mission Control; phone numbers stay in Mission Control.
+export async function sendOwnerAlert(to: string[], alert: { title: string; body?: string; link: string }) {
+  if (!process.env.RESEND_API_KEY || !to.length) return;
+  const from = process.env.AUTH_EMAIL_FROM ?? "Messy Launch <onboarding@resend.dev>";
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to,
+      subject: alert.title.slice(0, 120),
+      html: `
+        <div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px">
+          <h2 style="margin:0 0 8px">${esc(alert.title)}</h2>
+          ${alert.body ? `<p style="color:#555;line-height:1.6">${esc(alert.body)}</p>` : ""}
+          <a href="${esc(alert.link)}" style="display:inline-block;margin:16px 0;padding:12px 24px;background:#e05500;color:#fff;
+             text-decoration:none;border-radius:10px;font-weight:600">Open Mission Control</a>
+        </div>`,
+    }),
+  });
+  if (!res.ok) throw new Error(`Resend failed: ${res.status}`);
+}

@@ -837,8 +837,62 @@ export function rankNext(i: Intake, placedNow: Iterable<string>, count = 3): Sug
 
 export type Play = { key: string; title: string; steps: string[]; okay: string; blank?: string };
 
-// Stuck in ways that aren't about one piece.
-const STUCK: (Play & { words: string[]; look: string })[] = [
+// Stuck in ways that aren't about one piece. `first` plays always lead when
+// they match: they're the ones where doing a piece first would be the wrong
+// order (check you're allowed before you charge).
+const STUCK: (Play & { words: string[]; look: string; first?: boolean })[] = [
+  {
+    key: "check",
+    title: "Not sure you're allowed? Ask first.",
+    first: true,
+    words: [
+      "allowed", "legal", "legally", "illegal", "license", "licence", "licensed", "permit", "insurance", "liability", "rules", "policy",
+      "conflict of interest", "my own team", "my team", "own team", "my players", "my students", "my employer", "my boss", "my job", "league", "school", "district", "hoa", "non compete", "noncompete", "in trouble",
+    ],
+    steps: [
+      "Write down exactly what you want to charge for, and who would pay.",
+      "Ask the people who decide: your city or county business office, and any league, school or employer that's involved.",
+      "Ask it this way: “I want to charge for ___. What do I need?” Get the answer in writing if you can.",
+    ],
+    okay: "It's okay to ask before you start. We can't give legal advice. We can help with everything after the answer.",
+    look: "do I need a license or permit to charge for {work}",
+  },
+  {
+    key: "nobody",
+    title: "Nobody's asked yet? Help three for free.",
+    words: ["nobody has asked", "no one has asked", "nobody asked", "no one asked", "never been asked", "hasn't asked", "havent been asked", "haven't been asked", "no one asks", "nobody asks", "not sure anyone wants", "would anyone pay", "will anyone pay", "does anyone want"],
+    steps: [
+      "Name three people you could help with this, this month. Real names.",
+      "Offer each of them the help for free, once. Ask for one thing back: an honest “was that worth it?”",
+      "The day one of them asks what you charge, you have your first person to ask.",
+    ],
+    okay: "It's okay that nobody has asked. They can't ask for something they haven't seen you do. Three free ones fix that.",
+    look: "how to get your first client when nobody knows what you do",
+  },
+  {
+    key: "community",
+    title: "Want a community? Start with five.",
+    words: ["community", "following", "followers", "audience", "members", "membership", "tribe", "facebook group", "discord", "group chat"],
+    steps: [
+      "Write down the five people you've already helped, or who have asked you for help.",
+      "Put them in one place you already use: a group text is enough.",
+      "Once a week, send that group one useful thing. Ask each of them to bring one person.",
+    ],
+    okay: "It's okay that it's five people. Five who answer you beat five hundred who scroll past. The big one grows out of this one.",
+    look: "how to start a community from your first five customers",
+  },
+  {
+    key: "product",
+    title: "Thinking course or product? Teach it live first.",
+    words: ["course", "product", "ebook", "e book", "write a book", "digital product", "curriculum", "merch", "passive income", "online class", "workshop", "sell what i know", "what i know", "monetize", "turn this into"],
+    steps: [
+      "Pick the one thing you've already explained to three different people.",
+      "Help one person through it live, for money, this month. Write down every step you take.",
+      "Do it a second and a third time. What you repeated all three times is the product.",
+    ],
+    okay: "It's okay not to build it yet. Three paid, live run-throughs write the product for you, and they prove someone wants it.",
+    look: "how to validate a course idea before you build it",
+  },
   {
     key: "time",
     title: "No time this week?",
@@ -902,14 +956,16 @@ export function helpFor(question: string, tradeKey: string, currentKey?: string 
     .sort((a, b) => b.n - a.n);
 
   const asPlay = (x: (typeof STUCK)[number]): Play => ({ key: x.key, title: x.title, steps: x.steps, okay: x.okay });
-  const feeling = stuck[0]?.s;
-  // A feeling ("no time", "scared") leads only when it's clearly the point;
-  // on a tie the piece wins, because the piece is something to do.
-  const feelingFirst = !!feeling && (!pieces[0] || stuck[0].n > pieces[0].n);
+  // "Am I allowed to?" leads whenever it shows up at all: asking comes before charging.
+  const feeling = stuck.find((x) => x.s.first)?.s ?? stuck[0]?.s;
+  // Otherwise a feeling ("no time", "scared") leads only when it's clearly the
+  // point; on a tie the piece wins, because the piece is something to do.
+  const feelingFirst = !!feeling && (!!feeling.first || !pieces[0] || stuck[0].n > pieces[0].n);
 
   const plays: Play[] = [];
   if (feeling && feelingFirst) plays.push(asPlay(feeling));
-  for (const x of pieces.slice(0, 2)) plays.push(fromPiece(x.p));
+  // after "ask first", one piece is plenty
+  for (const x of pieces.slice(0, feeling?.first ? 1 : 2)) plays.push(fromPiece(x.p));
   if (feeling && !feelingFirst) plays.push(asPlay(feeling));
 
   // nothing matched: point at this week's piece, then the "can't decide" play
@@ -922,10 +978,10 @@ export function helpFor(question: string, tradeKey: string, currentKey?: string 
   const top = pieces[0]?.p ?? cur;
   const asked = question.trim().replace(/\s+/g, " ").replace(/[?.!]+$/, "").slice(0, 80);
   const searches = [
-    ...(feeling && feelingFirst ? [feeling.look] : []),
+    ...(feeling && feelingFirst ? [feeling.look.replace("{work}", word)] : []),
     ...(top ? top.look(word) : []),
-    // their own words, once they're a real question
-    ...(pieces.length && asked.split(" ").length >= 4 ? [`${asked} ${word}`] : []),
+    // their own words, once they're a real question about something we recognised
+    ...((pieces.length || feeling) && asked.split(" ").length >= 4 ? [`${asked} ${word}`] : []),
   ];
 
   return { plays: plays.slice(0, 3), searches: [...new Set(searches)].slice(0, 3) };

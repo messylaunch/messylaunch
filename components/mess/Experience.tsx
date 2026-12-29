@@ -17,14 +17,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PART_NAME, findPiece, piecesOf, planFor } from "@/lib/board";
-import { CALL, SITE, getMove, type Note, type Trade } from "@/lib/site";
+import type { Caller, KitOffer } from "@/lib/settings";
+import { SITE, findFirstNote, findNote, getMove, type Note, type Trade } from "@/lib/site";
+import { boardTicks, currentTag, engaged, rememberTag, track, type DoorKey } from "@/lib/track";
 import type { FieldApi, FieldMode } from "./field";
 
 type Step = "pile" | "ask" | "trade" | "move" | "call" | "sent";
 type FirstNote = (typeof SITE.first.notes)[number];
 type Want = "kit" | "talk";
 
-const TEL = CALL.phone.replace(/[^\d+]/g, "");
+const NO_CALLER: Caller = { name: "", photoUrl: "", phone: "", bookingUrl: "" };
 
 const MODE: Record<Step, FieldMode> = {
   pile: "storm",
@@ -68,25 +70,36 @@ export function Experience({
   nav,
   start = "pile",
   door = "main",
+  caller = NO_CALLER,
+  offer,
+  initialNote = "",
+  tag = "",
 }: {
   nav?: React.ReactNode;
-  start?: "pile" | "call" | "kit"; // "kit": straight to the "text me when it opens" form
+  start?: "pile" | "call" | "kit"; // "kit": straight to the plan (its price, or the "text me when it opens" form)
   door?: "main" | "first";
+  caller?: Caller; // who reaches out: set in Mission Control
+  offer?: KitOffer; // the plan on your own: open with a price, or not yet
+  initialNote?: string; // a link like /?note=a1 opens with that note already picked
+  tag?: string; // the ?from= tag on the link, kept with the request
 }) {
   const starter = door === "first";
-  const entry: Step = start === "pile" ? "pile" : "call";
+  const doorKey: DoorKey = start === "kit" ? "kit" : starter ? "first" : "main";
+  const linked = start === "pile" ? (starter ? null : (findNote(initialNote) ?? null)) : null;
+  const linkedFirst = start === "pile" && starter ? (findFirstNote(initialNote) ?? null) : null;
+  const entry: Step = start !== "pile" ? "call" : linkedFirst ? "trade" : linked ? (linked.answer ? "trade" : "ask") : "pile";
   const [step, setStep] = useState<Step>(entry);
-  const [note, setNote] = useState<Note | null>(null);
-  const [first, setFirst] = useState<FirstNote | null>(null);
+  const [note, setNote] = useState<Note | null>(linked);
+  const [first, setFirst] = useState<FirstNote | null>(linkedFirst);
   // the form asks for a call, or (kit) takes a number for the day the plan opens
   const [kit, setKit] = useState(start === "kit");
   const [want, setWant] = useState<Want>("kit");
   // the four-piece check: what they say is already true
   const [have, setHave] = useState<string[]>([]);
   const [checked, setChecked] = useState(false);
-  const [answer, setAnswer] = useState("");
+  const [answer, setAnswer] = useState(linked?.answer ?? "");
   const [trade, setTrade] = useState<Trade | null>(null);
-  const [prefer, setPrefer] = useState<"call" | "text">("call");
+  const [prefer, setPrefer] = useState<"call" | "text">("text");
   const [time, setTime] = useState("");
   const [firstName, setFirstName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -99,6 +112,8 @@ export function Experience({
   const fieldRef = useRef<FieldApi | null>(null);
   const stepRef = useRef<Step>(entry);
   const moved = useRef(false);
+  const tel = caller.phone.replace(/[^\d+]/g, "");
+  const buying = kit && !!offer?.open; // the plan is for sale: a price and a button, not a form
 
   const problem = note ? SITE.problems[note.problem] : null;
   const firstPiece = first && first.piece !== "check" ? findPiece(first.piece) : undefined;
@@ -204,8 +219,23 @@ export function Experience({
     };
   }, [measurePad]);
 
+  // Which link brought them in, and that they landed at all.
+  useEffect(() => {
+    rememberTag(tag);
+    track("land", doorKey);
+    if (linked || linkedFirst) {
+      track("tap", doorKey);
+      engaged();
+    }
+    // once, on arrival
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Each step: move the scene, and move focus to the new heading.
   useEffect(() => {
+    if (step === "move") track("move", doorKey);
+    else if (step === "call") track("form", doorKey);
+    else if (step === "sent") track("sent", doorKey);
     stepRef.current = step;
     measurePad();
     fieldRef.current?.setMode(MODE[step]);
@@ -217,7 +247,7 @@ export function Experience({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       });
     }
-  }, [step, measurePad]);
+  }, [step, measurePad, doorKey]);
 
   function go(next: Step) {
     moved.current = true;
@@ -238,6 +268,8 @@ export function Experience({
 
   function pick(n: Note, el: Element) {
     burstAt(el);
+    track("tap", doorKey);
+    engaged();
     setNote(n);
     setAnswer(n.answer ?? "");
     go(n.answer ? "trade" : "ask");
@@ -245,6 +277,8 @@ export function Experience({
 
   function pickFirst(n: FirstNote, el: Element) {
     burstAt(el);
+    track("tap", doorKey);
+    engaged();
     setFirst(n);
     go("trade");
   }
@@ -270,6 +304,7 @@ export function Experience({
 
   function toForm(asKit: boolean) {
     setKit(asKit);
+    engaged();
     go("call");
   }
 
@@ -304,6 +339,8 @@ export function Experience({
     if (phone.replace(/\D/g, "").length < 7) return setError(SITE.call.errors.phone);
     setBusy(true);
     setError("");
+    // anything they ticked on the board further down the page comes along
+    const board = checked ? null : boardTicks();
     try {
       const res = await fetch("/api/leads", {
         method: "POST",
@@ -315,13 +352,14 @@ export function Experience({
           time: kit ? "" : time,
           note: note?.id ?? "",
           answer,
-          trade: trade?.key ?? "",
+          trade: trade?.key ?? board?.trade ?? "",
           said: String(fd.get("said") ?? ""),
           source: start === "kit" ? "kit" : starter ? "first" : start === "call" ? "start" : "home",
           door,
           first: first?.id ?? "",
-          have: checked ? have : undefined,
+          have: checked ? have : (board?.have ?? undefined),
           want: kit ? want : "",
+          tag: currentTag(),
           website: String(fd.get("website") ?? ""),
         }),
       });
@@ -374,6 +412,7 @@ export function Experience({
 
   return (
     <section
+      id="top"
       ref={stageRef}
       className="mess-stage"
       data-theme="dark"
@@ -598,10 +637,21 @@ export function Experience({
               )}
               <p className="mt-8 max-w-md text-[1.02rem] leading-snug text-ink">{SITE.first.next}</p>
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <button type="button" className="btn btn-primary btn-big" onClick={() => toForm(true)}>
-                  {SITE.first.cta} <span aria-hidden>→</span>
-                </button>
-                <p className="text-sm font-medium text-ink/75">{SITE.first.ctaNote}</p>
+                {offer?.open ? (
+                  <>
+                    <Link href="/kit" className="btn btn-primary btn-big">
+                      {SITE.first.ctaOpen} <span aria-hidden>→</span>
+                    </Link>
+                    <p className="text-sm font-medium text-ink/75">{SITE.first.ctaOpenNote(offer.price)}</p>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="btn btn-primary btn-big" onClick={() => toForm(true)}>
+                      {SITE.first.cta} <span aria-hidden>→</span>
+                    </button>
+                    <p className="text-sm font-medium text-ink/75">{SITE.first.ctaNote}</p>
+                  </>
+                )}
               </div>
               <button
                 type="button"
@@ -675,13 +725,45 @@ export function Experience({
             </div>
           )}
 
-          {step === "call" && (
+          {step === "call" && buying && offer && (
+            <div key="buy" className="mess-panel">
+              {start === "pile" && topBar}
+              <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.2rem,9vw,4rem)] leading-[0.98]`}>
+                {SITE.kit.title}
+              </h2>
+              <p className="mt-3 max-w-xl text-lg text-ink/80">{SITE.kit.open.sub}</p>
+              <a href={offer.payUrl} className="btn btn-primary btn-big mt-7 w-full justify-center sm:w-auto" onClick={() => track("sent", doorKey)}>
+                {SITE.kit.open.buy(offer.price)} <span aria-hidden>→</span>
+              </a>
+              <p className="mt-3 text-[0.98rem] font-medium text-ink/85">{SITE.kit.open.once}</p>
+              {offer.refundDays > 0 && <p className="mt-1 text-[0.98rem] text-ink/80">{SITE.kit.open.refund(offer.refundDays)}</p>}
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink/70">{SITE.kit.open.after}</p>
+              <p className="mt-6 text-[0.95rem] text-ink/75">
+                {SITE.kit.open.talk}{" "}
+                <Link href="/start" className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent">
+                  {SITE.kit.open.talkCta} <span aria-hidden>→</span>
+                </Link>
+              </p>
+            </div>
+          )}
+
+          {step === "call" && !buying && (
             <form key="call" className="mess-panel" onSubmit={submit} noValidate>
               {start === "pile" && topBar}
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.2rem,9vw,4rem)] leading-[0.98]`}>
                 {kit ? SITE.kit.title : SITE.call.title}
               </h2>
               <p className="mt-3 text-lg text-ink/80">{kit ? SITE.kit.sub : SITE.call.sub}</p>
+
+              {caller.name && (
+                <div className="mt-5 flex items-center gap-3">
+                  {caller.photoUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={caller.photoUrl} alt="" width={52} height={52} className="h-[3.25rem] w-[3.25rem] rounded-full border-2 border-ink/30 object-cover" />
+                  )}
+                  <p className="text-[0.98rem] font-semibold leading-snug text-ink">{SITE.call.whoNamed(caller.name)}</p>
+                </div>
+              )}
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <label className="block">
@@ -728,7 +810,7 @@ export function Experience({
               ) : (
               <>
               <div className="mt-4 grid grid-cols-2 gap-2.5" role="group" aria-label={SITE.call.title}>
-                {(["call", "text"] as const).map((k) => (
+                {(["text", "call"] as const).map((k) => (
                   <button
                     key={k}
                     type="button"
@@ -774,29 +856,24 @@ export function Experience({
               <button type="submit" disabled={busy} className="btn btn-primary btn-big mt-6 w-full justify-center disabled:opacity-60 sm:w-auto">
                 {busy ? SITE.call.sending : kit ? SITE.kit.submit : SITE.call.submit} {!busy && <span aria-hidden>→</span>}
               </button>
-              <p className="mt-3 text-sm text-ink/75">{kit ? SITE.kit.fine : `${SITE.call.who} ${SITE.call.fine}`}</p>
-              {CALL.priceLine && <p className="mt-1 text-sm text-sub">{CALL.priceLine}</p>}
-              {CALL.phone && (
+              <p className="mt-3 text-sm text-ink/75">{kit ? SITE.kit.fine : `${caller.name ? "" : `${SITE.call.who} `}${SITE.call.fine}`}</p>
+              <p className="mt-1 text-xs leading-relaxed text-ink/60">
+                {SITE.call.consent}{" "}
+                <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
+                  {SITE.call.privacy}
+                </Link>
+              </p>
+              {caller.phone && (
                 <p className="mt-3 text-sm text-sub">
                   {SITE.call.direct}{" "}
-                  <a href={`sms:${TEL}`} className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4">
+                  <a href={`sms:${tel}`} className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4">
                     Text
                   </a>{" "}
                   or{" "}
-                  <a href={`tel:${TEL}`} className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4">
-                    call {CALL.phone}
+                  <a href={`tel:${tel}`} className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4">
+                    call {caller.phone}
                   </a>
                 </p>
-              )}
-
-              {CALL.caller.name && (
-                <div className="mt-6 flex items-center gap-3">
-                  {CALL.caller.photoUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={CALL.caller.photoUrl} alt="" width={48} height={48} className="h-12 w-12 rounded-full object-cover" />
-                  )}
-                  <p className="text-sm font-semibold text-ink">{CALL.caller.name}</p>
-                </div>
               )}
 
               {!kit && (
@@ -821,8 +898,8 @@ export function Experience({
                 {SITE.sent.title(firstName)}
               </h2>
               <p className="mt-4 text-xl text-ink/85">{kit ? (want === "talk" ? SITE.kit.sentTalk : SITE.kit.sent) : SITE.sent.line(prefer)}</p>
-              {CALL.bookingUrl && !kit && (
-                <a href={CALL.bookingUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-big mt-6">
+              {caller.bookingUrl && !kit && (
+                <a href={caller.bookingUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-big mt-6">
                   {SITE.sent.book} <span aria-hidden>→</span>
                 </a>
               )}

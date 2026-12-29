@@ -4,6 +4,7 @@ import { logout } from "@/lib/auth-actions";
 import { Rocket, Wordmark } from "@/components/Logo";
 import { ThemeToggle } from "@/components/Theme";
 import { NotificationBell } from "@/components/NotificationBell";
+import { TalkNow } from "@/components/call/TalkNow";
 
 export default async function PortalLayout({
   children,
@@ -41,6 +42,8 @@ export default async function PortalLayout({
         </div>
       </header>
       {children}
+      {/* a client can ask for a call right now, whenever their coach has calls switched on */}
+      {viewer.role === "CLIENT" && <TalkNow mode="portal" knownName={viewer.name} knownPhone={viewer.client?.phone ?? ""} />}
     </>
   );
 }

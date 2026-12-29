@@ -40,7 +40,15 @@ export default async function NewClient({
         </p>
       )}
 
+      {v("lead") && !error && (
+        <p className="mt-5 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-ink">
+          Filled in from their request. Check the email, then add them. Their request gets marked converted, and anything they ticked on the
+          site&apos;s board is already on their plan.
+        </p>
+      )}
+
       <form action={createClient} className="card mt-6 space-y-5 p-6">
+        <input type="hidden" name="lead" value={v("lead")} />
         <div className="grid gap-5 sm:grid-cols-2">
           <label className="block">
             <span className={label}>Their name</span>

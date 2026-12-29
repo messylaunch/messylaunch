@@ -1,4 +1,6 @@
 import { PrismaClient } from "@prisma/client";
+import { mapRows, newPlan } from "../lib/plan";
+import { OFFER } from "../lib/site";
 
 const db = new PrismaClient();
 
@@ -6,6 +8,9 @@ const days = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
 
 async function main() {
   // wipe in dependency order
+  await db.callRequest.deleteMany();
+  await db.funnelCount.deleteMany();
+  await db.siteSetting.deleteMany();
   await db.taskLesson.deleteMany();
   await db.lessonProgress.deleteMany();
   await db.message.deleteMany();
@@ -982,6 +987,24 @@ async function main() {
   console.log(`  Users: ${await db.user.count()}  Businesses: ${await db.business.count()}  Niches: ${await db.niche.count()}`);
   console.log(`  Courses: ${await db.course.count()}  Lessons: ${await db.lesson.count()}`);
   console.log(`  Projects: ${await db.project.count()}  Tasks: ${await db.task.count()}  Messages: ${await db.message.count()}`);
+
+  // ---------- A client on the week-by-week plan ----------
+  // Fade District starts the plan fresh: the board is empty until Andre answers
+  // the eight "where things stand" questions in his portal. (Sample data only.)
+  await db.business.update({ where: { id: fadeDistrict.id }, data: { trade: "beauty" } });
+  const map = mapRows("COACHED");
+  await db.project.create({
+    data: {
+      businessId: fadeDistrict.id,
+      slug: "fade-district-plan",
+      title: `${OFFER.weeks}-week plan`,
+      description: "One piece a week: pick it, do the small steps, turn it in, get it looked at. Then the next one.",
+      status: "ACTIVE",
+      dueDate: days(OFFER.weeks * 7),
+      plan: newPlan("COACHED", "beauty"),
+      sections: { create: { ...map.section, items: { create: map.items } } },
+    },
+  });
 }
 
 main().finally(() => db.$disconnect());

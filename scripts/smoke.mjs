@@ -30,6 +30,12 @@ async function main() {
   const routes = [
     ["/start", 200],
     ["/", 200],
+    ["/?note=m1&from=smoke", 200],
+    ["/first", 200],
+    ["/kit", 200],
+    ["/kit/thanks", 200],
+    ["/privacy", 200],
+    ["/terms", 200],
     // the first site's pages are retired: old links land on the new front door
     ["/niches", 307],
     ["/niches/coatings-trades", 307],
@@ -51,6 +57,8 @@ async function main() {
     ["/admin/projects/better-man-website-build", 307],
     ["/admin/clients", 307],
     ["/admin/ai", 307],
+    ["/admin/leads", 307],
+    ["/admin/settings", 307],
     ["/portal/anyone/lessons/anything", 307],
   ];
 
@@ -79,6 +87,33 @@ async function main() {
   const notifOk = notif.status === 401;
   if (!notifOk) failed++;
   console.log(`${notifOk ? "✓" : "✗"} GET /api/notifications (anon) → ${notif.status} (expected 401)`);
+
+  // the instant call: anyone may ask if it's on; only an admin sees the inbox
+  // or flips the switch; a request can't be read without its key
+  const checks = [
+    ["GET /api/call (anon)", () => fetch(`${BASE}/api/call`), 200],
+    ["GET /api/call/inbox (anon)", () => fetch(`${BASE}/api/call/inbox`), 401],
+    [
+      "POST /api/call/inbox (anon)",
+      () => fetch(`${BASE}/api/call/inbox`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "open", minutes: 60 }) }),
+      401,
+    ],
+    ["GET /api/call/[id] (no key)", () => fetch(`${BASE}/api/call/anything`), 404],
+    [
+      "POST /api/leads (no name)",
+      () => fetch(`${BASE}/api/leads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: "5550100" }) }),
+      400,
+    ],
+  ];
+  for (const [label, run, expect] of checks) {
+    let status = "ERR";
+    try {
+      status = (await run()).status;
+    } catch {}
+    const ok = status === expect;
+    if (!ok) failed++;
+    console.log(`${ok ? "✓" : "✗"} ${label} → ${status} (expected ${expect})`);
+  }
 
   kill();
   if (failed) {

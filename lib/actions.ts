@@ -290,7 +290,7 @@ export async function createClient(formData: FormData) {
 
   // send the form back filled in, with what went wrong
   const back = (error: string): never => {
-    const q = new URLSearchParams({ error, name, email, phone, businessName, trade: trade ?? "", notes });
+    const q = new URLSearchParams({ error, name, email, phone, businessName, trade: trade ?? "", notes, start: str("start", 10), lead: str("lead", 40) });
     redirect(`/admin/clients/new?${q}`);
   };
   if (!name) back("name");
@@ -306,8 +306,20 @@ export async function createClient(formData: FormData) {
     },
     include: { businesses: true },
   });
+  // Made from a call request? Mark it, link it, and carry over what they
+  // already told the site (the pieces they ticked, and which door they used).
+  const lead = await db.lead.findUnique({ where: { id: str("lead", 40) || "-" } }).catch(() => null);
   const start = str("start", 10);
-  if (start === "COACHED" || start === "SOLO") await createPlanProject(client.businesses[0].id, start);
+  if (start === "COACHED" || start === "SOLO") {
+    await createPlanProject(client.businesses[0].id, start, {
+      have: lead?.have?.split(",") ?? [],
+      starting: lead?.stage === "STARTING",
+    });
+  }
+  if (lead) {
+    await db.lead.update({ where: { id: lead.id }, data: { status: "CONVERTED", clientId: client.id } }).catch(() => {});
+    revalidatePath("/admin/leads");
+  }
 
   revalidatePath("/admin/clients");
   redirect(`/admin/clients/${client.id}?created=1`);
@@ -359,7 +371,7 @@ async function loadPlan(projectId: string) {
 }
 
 // One plan per business. Returns the plan's project (the existing one if there is one).
-async function createPlanProject(businessId: string, mode: PlanMode) {
+async function createPlanProject(businessId: string, mode: PlanMode, seed: { have?: string[]; starting?: boolean } = {}) {
   const business = await db.business.findUnique({ where: { id: businessId }, include: { projects: true } });
   if (!business) return null;
   const existing = business.projects.find((p) => p.plan !== null);
@@ -377,7 +389,12 @@ async function createPlanProject(businessId: string, mode: PlanMode) {
       description: "One piece a week: pick it, do the small steps, turn it in, get it looked at. Then the next one.",
       status: "ACTIVE",
       dueDate: new Date(Date.now() + OFFER.weeks * 7 * 24 * 60 * 60 * 1000),
-      plan: newPlan(mode, business.trade),
+      plan: {
+        ...newPlan(mode, business.trade),
+        // only our own piece keys, whatever was passed in
+        have: (seed.have ?? []).filter((k) => ALL_KEYS.includes(k)),
+        ...(seed.starting ? { door: "starting" as const } : {}),
+      },
       sections: { create: { ...map.section, items: { create: map.items } } },
     },
   });

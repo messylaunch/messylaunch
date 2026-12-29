@@ -56,17 +56,17 @@ model Business {
   nicheId  String?
   niche    Niche?  @relation(fields: [nicheId], references: [id])
 
-  slug        String  @unique
-  name        String
-  tagline     String?
-  logoUrl     String?
-  location    String?
-  story       String? // their short story — what they do and who they help
-  firstWin    String? // their first win with the messy launch
+  slug         String  @unique
+  name         String
+  tagline      String?
+  logoUrl      String?
+  location     String?
+  story        String? // their short story — what they do and who they help
+  firstWin     String? // their first win with the messy launch
   currentState String? // what the business looks like now
-  services    String? // comma-separated: what Messy Launch did for them
-  isPublished Boolean @default(false) // show on the public portfolio?
-  trade       String? // kind of work: a key from the trades list in lib/site.ts ("sales", "cars"…)
+  services     String? // comma-separated: what Messy Launch did for them
+  isPublished  Boolean @default(false) // show on the public portfolio?
+  trade        String? // kind of work: a key from the trades list in lib/site.ts ("sales", "cars"…)
 
   // the person/team behind the business — a shoutout, not just the business bio
   founderName     String?
@@ -80,12 +80,12 @@ model Business {
 // Course -> Module -> Lesson, like one big folder, module folders, videos inside.
 
 model Course {
-  id            String  @id @default(cuid())
-  slug          String  @unique
+  id            String   @id @default(cuid())
+  slug          String   @unique
   title         String
   description   String?
-  durationWeeks Int     @default(4) // 1 / 2 / 4 / 8 week time frame
-  status        String  @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+  durationWeeks Int      @default(4) // 1 / 2 / 4 / 8 week time frame
+  status        String   @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
   createdAt     DateTime @default(now())
 
   modules     Module[]
@@ -119,6 +119,60 @@ model Lead {
   goal         String? // what a win looks like in 90 days
   status       String   @default("NEW") // NEW | CONTACTED | CONVERTED | PASSED
   createdAt    DateTime @default(now())
+  // What they asked for: CALL (a call or a text) | LIST (text me when the plan
+  // opens) | NOW (asked to talk right away) | PAID (says they bought the plan).
+  kind         String?
+  trade        String? // kind of work, as a key from lib/site.ts
+  have         String? // board pieces they ticked as already true, comma-separated
+  tag          String? // the ?from= tag on the link that brought them in
+  clientId     String? // the client they became
+}
+
+// Things the owner sets from Mission Control instead of in code: who calls,
+// the number people can text, the price of the plan, where to pay.
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+// "Talk to a person now." A visitor (or a client) leaves a number and is rung
+// back right away if the owner is taking calls. While it rings they answer one
+// question; if nobody picks up, that answer is the message.
+model CallRequest {
+  id         String    @id @default(cuid())
+  keyHash    String // the asker's own key for this request, stored hashed
+  name       String
+  phone      String
+  kind       String? // their kind of work
+  context    String? // what they tapped on the site, rebuilt from keys
+  source     String    @default("site") // home | start | first | kit | portal
+  clientId   String? // set when a signed-in client asked from their portal
+  answer     String? // what they typed while it rang
+  typedAt    DateTime? // last keystroke, so the owner sees "typing…"
+  status     String    @default("RINGING") // RINGING | JOINED | TALKED | MISSED | LEFT
+  seenAt     DateTime? // the owner has it on screen
+  joinedAt   DateTime? // the owner said "calling you now"
+  endedAt    DateTime?
+  follow     String? // if they never talked: TEXT | TIME
+  followWhen String? // morning | afternoon | evening
+  leadId     String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// How many people reached each step, per day and per link tag. Counts only:
+// nothing about who they are.
+model FunnelCount {
+  day   String // "2026-12-29"
+  tag   String // the ?from= tag on the link, or "direct"
+  door  String // main | first | kit
+  step  String // land | tap | move | board | form | sent | call
+  count Int    @default(0)
+
+  @@id([day, tag, door, step])
 }
 
 // ---------- Auth ----------
@@ -272,11 +326,11 @@ model Task {
   title          String
   details        String?
   assignedTo     String    @default("CLIENT") // ADMIN | CLIENT
-  status         String    @default("OPEN")   // OPEN | SUBMITTED | APPROVED | CHANGES_REQUESTED
+  status         String    @default("OPEN") // OPEN | SUBMITTED | APPROVED | CHANGES_REQUESTED
   dueDate        DateTime?
-  submissionNote String?   // what was turned in / a link to it
-  reviewNote     String?   // the reviewer's written feedback (what worked, one fix, the decision)
-  pieceKey       String?   // in a plan: the board piece this task is the weekly move for
+  submissionNote String? // what was turned in / a link to it
+  reviewNote     String? // the reviewer's written feedback (what worked, one fix, the decision)
+  pieceKey       String? // in a plan: the board piece this task is the weekly move for
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
