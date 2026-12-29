@@ -23,7 +23,7 @@ Public marketing site + Mission Control (admin) + Client Portal.
 npx prisma db push   # sync schema to the DATABASE_URL database
 npm run seed         # reset + load sample data (destructive to local data)
 npm run dev          # dev server on :3000
-npm run build        # production build — MUST pass before any commit
+npm run build        # production build — MUST pass before any commit (on a Vercel production deploy it first syncs the live DB: scripts/prepare-db.mjs)
 npm run lint         # eslint — must be clean (covers the app; vendored skills in .claude/ are ignored)
 node scripts/smoke.mjs   # starts prod server, checks public routes are 200 and auth walls redirect
 ```
@@ -55,4 +55,4 @@ A change is done when: `npm run lint` clean, `npm run build` green, `node script
 2. ~~Course lessons have no per-client completion~~ Done: `LessonProgress` (client × lesson) is the one source of truth; `ProjectItem.lessonId` and `TaskLesson` link course videos into projects/tasks. Read it through `lib/progress.ts` (`loadProject`, `viewItem`, `getLessonProgress`), which also falls back safely if the hosted DB hasn't been pushed yet.
 5. Public-site content lives in `lib/site.ts`, not the DB. It carries no proof yet (no testimonials, results, named caller or price) — those wait on real ones from the owner.
 3. Bunny upload is API-only; no upload UI in admin yet.
-4. Login emails need `RESEND_API_KEY` configured before production — until then dev quick-login is active.
+4. Login emails need `RESEND_API_KEY` set in Vercel, and the owner's account comes from `ADMIN_EMAIL` (created by `scripts/prepare-db.mjs` on a production deploy). Until both are set nobody can log in on the live site (the quick-login picker is local only), though call requests still save.

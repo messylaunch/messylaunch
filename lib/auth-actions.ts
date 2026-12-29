@@ -29,7 +29,13 @@ export async function requestLoginLink(formData: FormData) {
         expiresAt: new Date(Date.now() + LOGIN_TOKEN_MINUTES * 60 * 1000),
       },
     });
-    const base = process.env.APP_URL ?? "http://localhost:3000";
+    // APP_URL wins; on Vercel the project's production address (the custom
+    // domain once one is attached) is the default, so links never point at localhost
+    const base =
+      process.env.APP_URL ??
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : "http://localhost:3000");
     const link = `${base}/api/auth/verify?token=${raw}`;
 
     if (authDevMode()) {

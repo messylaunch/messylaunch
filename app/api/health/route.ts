@@ -23,8 +23,9 @@ export async function GET() {
     if (users === 0) {
       return NextResponse.json({
         status: "warning",
-        problem: "Database is connected but EMPTY.",
-        fix: "Run the messylaunch-database.sql file in Neon's SQL Editor (console.neon.tech → your project → SQL Editor → paste → Run).",
+        problem: "The site is saving call requests, but nobody can log in yet: there is no owner account.",
+        fix: "In Vercel: Settings → Environment Variables → add ADMIN_EMAIL (the address you'll log in with) and RESEND_API_KEY, then Redeploy.",
+        data: { users, businesses, courses, leads },
       });
     }
     return NextResponse.json({
@@ -39,8 +40,8 @@ export async function GET() {
     if (msg.includes("does not exist")) {
       return NextResponse.json({
         status: "error",
-        problem: "Database is connected but the tables were never created.",
-        fix: "Run the messylaunch-database.sql file in Neon's SQL Editor (console.neon.tech → your project → SQL Editor → paste → Run).",
+        problem: "Database is connected but its tables are missing or out of date.",
+        fix: "Redeploy the production site in Vercel: every production deploy brings the tables up to date (scripts/prepare-db.mjs).",
       });
     }
     return NextResponse.json({

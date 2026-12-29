@@ -70,7 +70,7 @@ Seeded via `prisma/seed.ts`: 5 niches, 5 client businesses (including **Better M
 
 Next.js (App Router) · Prisma + PostgreSQL · Tailwind CSS · Anthropic API · Bunny.net Stream
 
-**Deploying to Vercel:** import the repo, add `DATABASE_URL` (a hosted Postgres, e.g. Vercel Postgres or Neon) plus any optional keys from `.env.example`, then run `npx prisma db push` and `npm run seed` once against that database from your machine. After a schema change, run `npx prisma db push` against it again (the portal keeps working without it, but course progress won't save until you do).
+**Deploying to Vercel:** import the repo, add `DATABASE_URL` (a hosted Postgres, e.g. Vercel Postgres or Neon) plus any optional keys from `.env.example`, then deploy. Every **production** deploy brings the live database's tables up to date on its own (`scripts/prepare-db.mjs` runs `prisma db push` before the build; it only ever adds, and a change that would lose data stops the deploy instead). Set `ADMIN_EMAIL` (and optionally `ADMIN_NAME`) to have it create the owner's Mission Control login. Preview deploys and local builds never touch the database schema. `npm run seed` is sample data for local use only: it wipes what's there, so don't run it against the live database.
 
 ## Auth
 
