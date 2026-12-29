@@ -389,7 +389,7 @@ export const PIECES: Piece[] = [
     mins: 20,
     look: (w) => [`how to answer how much do you charge ${w}`, "what to say when customers ask for the price"],
     needsNew: ["price"],
-    words: ["how much", "ghost", "ghosted", "ghosted me", "after the price", "vanish", "disappear", "price shoppers", "inquiry", "inquiries", "respond", "reply"],
+    words: ["how much", "ghost", "ghosted", "ghosted me", "after the price", "vanish", "disappear", "price shoppers", "inquiry", "inquiries", "respond", "reply", "commission", "my rate", "my fee", "my fees", "asks about", "asks the price", "ask the price", "what do i say when"],
   },
   {
     key: "follow",
@@ -940,6 +940,9 @@ export type Help = {
   searches: string[]; // what to type into YouTube
 };
 
+// Words in a piece's name that turn up in almost any question ("someone asked me…").
+const COMMON = new Set(["someone", "people", "other", "sends", "your", "says", "saying"]);
+
 export function helpFor(question: string, tradeKey: string, currentKey?: string | null): Help {
   const t = tradeOrOther(tradeKey);
   const q = norm(question);
@@ -948,7 +951,7 @@ export function helpFor(question: string, tradeKey: string, currentKey?: string 
   const fromPiece = (p: Piece): Play => ({ key: p.key, title: p.move(t).title, steps: p.steps(t).slice(0, 3), okay: p.okay, blank: p.blank(t) });
 
   const pieces = PIECES
-    .map((p) => ({ p, n: score(q, [...p.words, ...p.name.toLowerCase().split(" ").filter((w) => w.length > 3)]) + (p.key === currentKey ? 1 : 0) }))
+    .map((p) => ({ p, n: score(q, [...p.words, ...p.name.toLowerCase().split(" ").filter((w) => w.length > 3 && !COMMON.has(w))]) + (p.key === currentKey ? 1 : 0) }))
     .filter((x) => x.n >= 2)
     .sort((a, b) => b.n - a.n);
   const stuck = STUCK.map((s) => ({ s, n: score(q, s.words) }))
