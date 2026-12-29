@@ -41,12 +41,7 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
         <Avatar src={client.user.avatarUrl} name={client.user.name} size={56} />
         <div>
           <h1 className="font-display text-3xl font-black text-ink">Hey, {client.user.name.split(" ")[0]} 👋</h1>
-          <p className="text-sm text-faint">
-            Your Messy Launch home base ·{" "}
-            <Link href="/portal" className="underline hover:text-sub">
-              switch client
-            </Link>
-          </p>
+          <p className="text-sm text-faint">Your Messy Launch home base</p>
         </div>
       </div>
 

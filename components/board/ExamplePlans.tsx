@@ -44,7 +44,7 @@ export function ExamplePlans({ examples, title }: { examples: ExampleView[]; tit
         </p>
 
         <div className="mt-5 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
-          <div className="card flex items-center gap-5 p-5 lg:block">
+          <div className="card flex items-center gap-5 p-5 lg:sticky lg:top-6 lg:block lg:self-start">
             <RocketGauge counts={e.before} ghost={e.after} className="h-40 w-auto shrink-0 lg:mx-auto lg:h-56" title={`${e.had} pieces in place at the start, ${e.had + e.built} by week ${e.open.length + e.rest.length}`} />
             <div className="lg:mt-4">
               <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-faint">{SITE.examples.now}</p>

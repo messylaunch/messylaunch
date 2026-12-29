@@ -38,9 +38,14 @@ export async function saveLinks(formData: FormData) {
   redirect("/admin/settings?saved=links");
 }
 
+// "100" or "1,200" typed on its own means dollars; anything else is kept as typed.
+function money(v: string): string {
+  return /^\d[\d,]*(\.\d{1,2})?$/.test(v) ? `$${v}` : v;
+}
+
 export async function saveOffer(formData: FormData) {
   await requireAdmin();
-  const price = text(formData, "kitPrice", 20);
+  const price = money(text(formData, "kitPrice", 20));
   const pay = text(formData, "kitPayUrl", 300);
   const open = formData.get("kitOpen") === "1";
   const days = Math.round(Number(text(formData, "kitRefundDays", 4)));
@@ -52,7 +57,7 @@ export async function saveOffer(formData: FormData) {
     kitPayUrl: httpsUrl(pay),
     kitRefundDays: days > 0 && days <= 365 ? String(days) : "",
     kitOpen: open ? "1" : "",
-    coachPrice: text(formData, "coachPrice", 40),
+    coachPrice: money(text(formData, "coachPrice", 40)),
   });
   refresh();
   redirect("/admin/settings?saved=offer");

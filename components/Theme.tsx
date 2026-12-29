@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
-// Runs before paint (inlined in <head>) so there's no theme flash.
-export const THEME_INIT = `(function(){try{var t=localStorage.getItem("ml-theme");if(!t){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()`;
+// The before-paint script that sets the theme lives in lib/theme-init.ts
+// (it has to be a plain module; see the note there).
 
 // Subscribe to <html data-theme> so every toggle on the page stays in sync.
 function subscribe(onChange: () => void) {

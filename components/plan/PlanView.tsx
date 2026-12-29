@@ -366,10 +366,15 @@ function ThisWeek({ projectId, state, coach, first, w, solo, clientId }: Shared 
                   defaultValue={task.submissionNote ?? ""}
                   placeholder="Show it: the link, the words, or the number."
                   aria-label="Show it"
+                  required
                   className={area}
                 />
                 <button className="btn btn-primary w-full justify-center">Check it in →</button>
-                {task.submissionNote && <p className="text-sm text-warn">Saved, not in place yet. Tick each line once it&apos;s true.</p>}
+                {task.submissionNote ? (
+                  <p role="status" className="text-sm font-medium text-warn">Saved, not in place yet. Tick each line once it&apos;s true, then check it in again.</p>
+                ) : (
+                  <p className="text-sm text-faint">It counts once every line is ticked and you&apos;ve shown it.</p>
+                )}
               </form>
             )}
 

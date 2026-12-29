@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Bricolage_Grotesque } from "next/font/google";
-import { THEME_INIT } from "@/components/Theme";
+import { THEME_INIT } from "@/lib/theme-init";
 import { PwaRegister } from "@/components/PwaRegister";
 import { SITE } from "@/lib/site";
 import "./globals.css";

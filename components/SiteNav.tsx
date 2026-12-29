@@ -50,7 +50,8 @@ export async function SiteNav({ overlay = false, cta = true }: { overlay?: boole
               Mission Control
             </Link>
           )}
-          <ThemeToggle className={overlay ? "ml-1 hidden sm:flex" : "ml-1"} />
+          {/* phones: the toggle lives in the footer, so the bar never overflows */}
+          <ThemeToggle className="ml-1 hidden sm:flex" />
         </div>
       </nav>
     </header>

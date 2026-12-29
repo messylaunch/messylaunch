@@ -51,16 +51,20 @@ The app is installable (manifest + service worker + icons). Every project event 
 
 ## Public site
 
-- Two pages: `/` and `/start`. Both are static and need no database to render; sending the form saves a `Lead`.
-- **Every word is in `lib/site.ts`** — the notes people tap, the questions, the first moves, the call form, and the sections below the stage. One brand is one object of that shape, so a spin-off brand is a copy of it with different words.
-- **Things only you can fill in**, all at the top of `lib/site.ts`:
-  - `CALL.caller` — the name and photo of who makes the call (shown by the form).
-  - `CALL.priceLine` — leave empty to keep the price off the page.
-  - `NEXT_PUBLIC_BOOKING_URL` (env) — a calendar link; when set, the thank-you screen offers "pick a time right now".
-  - `OFFER.weeks` — how long the work together runs.
+- **Pages:** `/` (owners who already have customers), `/start` (straight to the call form), `/first` (good at something, not paid for it yet), `/kit` (the plan without the calls), `/kit/thanks` (where your payment link sends people), `/privacy`, `/terms`.
+- **Every word is in `lib/site.ts`** — the notes people tap, the questions, the first moves, the forms, and the sections below the stage. The privacy page and terms are in `lib/legal.ts`.
+- **Things only you can fill in** are in Mission Control → **Settings** (nothing to edit in code):
+  - your first name and photo (shown next to every form), a number people can text;
+  - your calendar link and video-room link;
+  - the plan's price, payment link, refund days, and the **Open for sale** switch;
+  - the price line on the “with a coach” card.
+- **Selling the plan:** make a payment link in Stripe/Square/PayPal for your price, set its after-payment redirect to `https://messylaunch.com/kit/thanks`, paste the link into Settings and tick Open for sale. Buyers land in **Call requests** marked “Says they paid”; check the payment, press **Make them a client**, and text them the login link from their client page.
+- **Instant calls:** the switch at the top of Mission Control puts “Talk now” on the site for 30 minutes, an hour or two. Keep Mission Control open: it rings there, shows what they typed, and one tap dials them from your phone. Missed ones wait in a “to get back to” list.
+- **Links for posts and ads:** `https://messylaunch.com/?note=m1&from=ig-how-much` opens on one note and tags everyone who comes through it. Counts by tag are at the bottom of Call requests.
+- **The board and the weekly plan** are `lib/board.ts` and `lib/plan.ts`: sixteen pieces, one a week, written for each kind of work. The example plans on the site are made by the same code that builds a client's plan.
 - The 3D paper storm is `components/mess/field.ts` (three.js, loaded after the page is usable). The flow on top of it is `components/mess/Experience.tsx` and works without it.
 - Old links (`/niches…`, `/work`, `/inside`, `/go/…`) redirect to `/`.
-- No invented proof: no testimonials, numbers or case studies go on the public site until they're real.
+- No invented proof: no testimonials, numbers or client stories go on the public site until they're real. Example plans are labelled as examples.
 
 ## Sample data
 
