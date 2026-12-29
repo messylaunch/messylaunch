@@ -24,7 +24,7 @@ npx prisma db push   # sync schema to the DATABASE_URL database
 npm run seed         # reset + load sample data (destructive to local data)
 npm run dev          # dev server on :3000
 npm run build        # production build — MUST pass before any commit
-npm run lint         # eslint — must be clean
+npm run lint         # eslint — must be clean (covers the app; vendored skills in .claude/ are ignored)
 node scripts/smoke.mjs   # starts prod server, checks public routes are 200 and auth walls redirect
 ```
 
