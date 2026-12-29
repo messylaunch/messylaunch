@@ -1,12 +1,22 @@
 import Link from "next/link";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { TaskCard } from "@/components/TaskCard";
-import { fmtDate } from "@/lib/meta";
+import { daysSince, fmtDate, isOverdue } from "@/lib/meta";
+import { planState, weekLabel, weekOf } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
 
+// One line per client on the plan: what they need from you right now.
+// Sorted so the ones waiting on YOU come first, then the quiet ones.
+type Need = { rank: number; tone: string; what: string; detail: string };
+
 export default async function AdminDashboard() {
-  const [needsReview, myOpenTasks, waitingOnClients, activeProjects, recentMessages] = await Promise.all([
+  const [planProjects, needsReview, myOpenTasks, waitingOnClients, activeProjects, recentMessages] = await Promise.all([
+    db.project.findMany({
+      where: { status: "ACTIVE", NOT: { plan: { equals: Prisma.DbNull } } },
+      include: { tasks: true, sections: true, business: { include: { client: { include: { user: true } } } } },
+    }),
     // things clients submitted that you need to approve
     db.task.findMany({
       where: { assignedTo: "CLIENT", status: "SUBMITTED" },
@@ -33,12 +43,66 @@ export default async function AdminDashboard() {
     }),
   ]);
 
+  const onPlan = planProjects
+    .flatMap((p) => {
+      const state = planState(p.plan, p.sections.map((s) => ({ ...s, items: [] })), p.tasks);
+      if (!state) return [];
+      const cur = state.current;
+      const idle = daysSince(Math.max(p.createdAt.getTime(), ...p.tasks.map((t) => t.updatedAt.getTime())));
+      let need: Need;
+      if (cur?.task.status === "SUBMITTED") {
+        need = { rank: 0, tone: "text-warn", what: `Review: ${cur.piece.name}`, detail: "Turned in. Waiting on you." };
+      } else if (!state.needsIntake && !cur && state.plan.mode === "COACHED") {
+        need = { rank: 1, tone: "text-accent", what: "Pick the next piece", detail: state.next[0] ? `Next in line: ${state.next[0].piece.name}` : "The board is full." };
+      } else if (state.needsIntake) {
+        need = { rank: idle >= 3 ? 2 : 4, tone: idle >= 3 ? "text-err" : "text-sub", what: "Hasn't told you where things stand", detail: idle >= 3 ? `Quiet for ${idle} days. Do it with them on a call.` : "Just added." };
+      } else if (cur && isOverdue(cur.task.dueDate)) {
+        need = { rank: 2, tone: "text-err", what: `Late: ${cur.piece.name}`, detail: `Was due ${fmtDate(cur.task.dueDate)}. A nudge: “Do step one and turn in what you have.”` };
+      } else if (cur) {
+        need = { rank: 5, tone: "text-ok", what: `Building: ${cur.piece.name}`, detail: `${weekLabel(cur.piece, cur.week)} · due ${fmtDate(cur.task.dueDate)}` };
+      } else {
+        need = { rank: 6, tone: "text-sub", what: "Picking their next piece", detail: "On their own." };
+      }
+      return [{ p, state, need }];
+    })
+    .sort((a, b) => a.need.rank - b.need.rank);
+  // a plan's weekly move is shown in the list above, so it stays out of the task lists
+  const reviewTasks = needsReview.filter((t) => !t.pieceKey);
+  const waiting = waitingOnClients.filter((t) => !t.pieceKey);
+
   return (
     <div className="mx-auto max-w-5xl space-y-10">
       <div>
         <h1 className="font-display text-3xl font-black text-ink">Mission Control 🎛️</h1>
         <p className="mt-1 text-sub">Everything that needs your attention, across every project.</p>
       </div>
+
+      {onPlan.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-lg font-bold text-ink">🚀 Who needs you this week</h2>
+          <div className="space-y-2">
+            {onPlan.map(({ p, state, need }) => (
+              <Link
+                key={p.id}
+                href={`/admin/projects/${p.slug}`}
+                className="card card-hover grid gap-x-4 gap-y-1 px-5 py-4 sm:grid-cols-[minmax(0,13rem)_1fr_auto] sm:items-center"
+              >
+                <div>
+                  <p className="font-display text-lg font-bold leading-tight text-ink">{p.business.client.user.name}</p>
+                  <p className="truncate text-xs text-faint">{p.business.name}</p>
+                </div>
+                <div>
+                  <p className={`font-semibold ${need.tone}`}>{need.what}</p>
+                  <p className="text-sm text-sub">{need.detail}</p>
+                </div>
+                <p className="font-mono text-xs text-sub sm:text-right">
+                  {state.needsIntake ? "not started" : `${state.count} of ${state.total} · ${weekOf(state).toLowerCase()}`}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
@@ -53,11 +117,11 @@ export default async function AdminDashboard() {
         ))}
       </div>
 
-      {needsReview.length > 0 && (
+      {reviewTasks.length > 0 && (
         <section>
           <h2 className="mb-3 text-lg font-bold text-ink">📥 Submitted — review these</h2>
           <div className="space-y-3">
-            {needsReview.map((t) => (
+            {reviewTasks.map((t) => (
               <div key={t.id}>
                 <Link
                   href={`/admin/projects/${t.project.slug}`}
@@ -95,7 +159,7 @@ export default async function AdminDashboard() {
         <div className="overflow-hidden rounded-xl border border-line">
           <table className="w-full text-sm">
             <tbody className="divide-y divide-line">
-              {waitingOnClients.map((t) => (
+              {waiting.map((t) => (
                 <tr key={t.id} className="bg-card hover:bg-card2">
                   <td className="px-4 py-3 text-ink">{t.title}</td>
                   <td className="px-4 py-3 text-faint">
@@ -106,7 +170,7 @@ export default async function AdminDashboard() {
                   <td className="px-4 py-3 text-right text-faint">due {fmtDate(t.dueDate)}</td>
                 </tr>
               ))}
-              {waitingOnClients.length === 0 && (
+              {waiting.length === 0 && (
                 <tr>
                   <td className="px-4 py-3 text-faint">Clients are all caught up.</td>
                 </tr>

@@ -6,15 +6,23 @@
 // text) in three fields. Anyone whose mess isn't on a note can say it in
 // their own words instead.
 //
+// The same stage has a second door (/first) for someone who's good at
+// something and isn't paid for it yet: their own notes, a first move from the
+// board, and a text when the do-it-yourself plan opens instead of a call.
+//
 // Everything they read and tap is ordinary DOM. The 3D paper storm behind it
 // (./field) is loaded on its own and is decoration: without WebGL, or with
 // reduced motion on, the flow works exactly the same.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { PART_NAME, findPiece, piecesOf, planFor } from "@/lib/board";
 import { CALL, SITE, getMove, type Note, type Trade } from "@/lib/site";
 import type { FieldApi, FieldMode } from "./field";
 
 type Step = "pile" | "ask" | "trade" | "move" | "call" | "sent";
+type FirstNote = (typeof SITE.first.notes)[number];
+type Want = "kit" | "talk";
 
 const TEL = CALL.phone.replace(/[^\d+]/g, "");
 
@@ -56,9 +64,26 @@ function Scribble() {
   );
 }
 
-export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; start?: "pile" | "call" }) {
-  const [step, setStep] = useState<Step>(start);
+export function Experience({
+  nav,
+  start = "pile",
+  door = "main",
+}: {
+  nav?: React.ReactNode;
+  start?: "pile" | "call" | "kit"; // "kit": straight to the "text me when it opens" form
+  door?: "main" | "first";
+}) {
+  const starter = door === "first";
+  const entry: Step = start === "pile" ? "pile" : "call";
+  const [step, setStep] = useState<Step>(entry);
   const [note, setNote] = useState<Note | null>(null);
+  const [first, setFirst] = useState<FirstNote | null>(null);
+  // the form asks for a call, or (kit) takes a number for the day the plan opens
+  const [kit, setKit] = useState(start === "kit");
+  const [want, setWant] = useState<Want>("kit");
+  // the four-piece check: what they say is already true
+  const [have, setHave] = useState<string[]>([]);
+  const [checked, setChecked] = useState(false);
   const [answer, setAnswer] = useState("");
   const [trade, setTrade] = useState<Trade | null>(null);
   const [prefer, setPrefer] = useState<"call" | "text">("call");
@@ -72,13 +97,30 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
   const padRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
   const fieldRef = useRef<FieldApi | null>(null);
-  const stepRef = useRef<Step>(start);
+  const stepRef = useRef<Step>(entry);
   const moved = useRef(false);
 
   const problem = note ? SITE.problems[note.problem] : null;
-  const move = note && answer && trade ? getMove(note, answer, trade) : null;
+  const firstPiece = first && first.piece !== "check" ? findPiece(first.piece) : undefined;
+  const move = starter
+    ? first && trade
+      ? (firstPiece?.move(trade) ?? SITE.first.checkMove)
+      : null
+    : note && answer && trade
+      ? getMove(note, answer, trade)
+      : null;
   // a note that already says its answer skips the question
-  const path: Step[] = note?.answer ? ["trade", "move"] : ["ask", "trade", "move"];
+  const path: Step[] = starter || note?.answer ? ["trade", "move"] : ["ask", "trade", "move"];
+  // what comes after a starter's first move: the next three pieces, in order
+  const after =
+    starter && first && trade
+      ? planFor(
+          { door: "starting", trade: trade.key, loud: "what", loudest: "WORK", have: [...(firstPiece ? [firstPiece.key] : []), ...(first.piece === "list" ? ["yes"] : [])] },
+          3,
+        )
+      : [];
+  const part = note?.problem ?? null;
+  const partPieces = part ? piecesOf(part) : [];
   const rocketStep = step === "move" || step === "call" || step === "sent";
 
   // Tell the 3D scene where on the page the rocket should come together.
@@ -201,19 +243,39 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
     go(n.answer ? "trade" : "ask");
   }
 
+  function pickFirst(n: FirstNote, el: Element) {
+    burstAt(el);
+    setFirst(n);
+    go("trade");
+  }
+
   function reset() {
     setNote(null);
+    setFirst(null);
     setAnswer("");
     setTrade(null);
+    setHave([]);
+    setChecked(false);
+    setKit(start === "kit");
     go("pile");
   }
 
   function back() {
     if (step === "ask") reset();
-    else if (step === "trade" && note?.answer) reset();
+    else if (step === "trade" && (starter || note?.answer)) reset();
     else if (step === "trade") go("ask");
     else if (step === "move") go("trade");
     else if (step === "call") go(move ? "move" : "pile");
+  }
+
+  function toForm(asKit: boolean) {
+    setKit(asKit);
+    go("call");
+  }
+
+  function toggleHave(key: string) {
+    setChecked(true);
+    setHave((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   }
 
   function onPointer(e: React.PointerEvent<HTMLElement>) {
@@ -249,13 +311,17 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
         body: JSON.stringify({
           name,
           phone,
-          prefer,
-          time,
+          prefer: kit ? "text" : prefer,
+          time: kit ? "" : time,
           note: note?.id ?? "",
           answer,
           trade: trade?.key ?? "",
           said: String(fd.get("said") ?? ""),
-          source: start === "call" ? "start" : "home",
+          source: start === "kit" ? "kit" : starter ? "first" : start === "call" ? "start" : "home",
+          door,
+          first: first?.id ?? "",
+          have: checked ? have : undefined,
+          want: kit ? want : "",
           website: String(fd.get("website") ?? ""),
         }),
       });
@@ -294,7 +360,9 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
 
   const moveCard = move && (
     <div className="move-card">
-      <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.22em] opacity-70">{SITE.move.eyebrow}</p>
+      <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.22em] opacity-70">
+        {starter ? SITE.first.eyebrow : SITE.move.eyebrow}
+      </p>
       <p className="mt-2 font-display text-[clamp(1.6rem,6.4vw,2.3rem)] font-extrabold leading-[1.05] tracking-tight">
         {move.title}
       </p>
@@ -344,28 +412,41 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
           {step === "pile" && (
             <div key="pile" className="mess-panel">
               <div className="mess-shade">
-              <p className="font-display text-xl font-bold text-ink/85 sm:text-2xl">{SITE.hero.lead}</p>
+              <p className="font-display text-xl font-bold text-ink/85 sm:text-2xl">{starter ? SITE.first.lead : SITE.hero.lead}</p>
               <h1
                 ref={headRef}
                 tabIndex={-1}
                 className={`${h2} mt-1 text-[clamp(2.6rem,11vw,5.6rem)] leading-[0.95]`}
               >
-                {SITE.hero.question.before}
+                {(starter ? SITE.first : SITE.hero).question.before}
                 <span className="mess-word">
-                  {SITE.hero.question.mark}
+                  {(starter ? SITE.first : SITE.hero).question.mark}
                   <Scribble />
                 </span>
-                {SITE.hero.question.after}
+                {(starter ? SITE.first : SITE.hero).question.after}
               </h1>
               <p className="mt-4 flex items-center gap-2 text-base font-semibold text-ink/85 sm:mt-5 sm:text-lg">
                 <span className="animate-nudge text-accent" aria-hidden>
                   ↓
                 </span>
-                {SITE.hero.hint}
+                {starter ? SITE.first.hint : SITE.hero.hint}
               </p>
               </div>
               <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
-                {SITE.notes.map((n, i) => (
+                {starter
+                  ? SITE.first.notes.map((n, i) => (
+                      <li key={n.id} className={i === SITE.first.notes.length - 1 && SITE.first.notes.length % 2 ? "col-span-2 sm:col-span-1" : undefined}>
+                        <button
+                          type="button"
+                          className="scrap"
+                          style={{ "--r": `${TILT[i % TILT.length]}deg`, "--i": i, "--d": DEPTH[i % DEPTH.length] } as React.CSSProperties}
+                          onClick={(e) => pickFirst(n, e.currentTarget)}
+                        >
+                          {n.text}
+                        </button>
+                      </li>
+                    ))
+                  : SITE.notes.map((n, i) => (
                   <li key={n.id}>
                     <button
                       type="button"
@@ -377,9 +458,9 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                     </button>
                   </li>
                 ))}
-                {/* the tenth scrap is blank: their mess, in their own words */}
-                <li className="sm:col-span-3">
-                  <button type="button" className="scrap-ghost" onClick={() => go("call")}>
+                {/* the last scrap is blank: their mess, in their own words */}
+                <li className="col-span-2 sm:col-span-3">
+                  <button type="button" className="scrap-ghost" onClick={() => toForm(starter)}>
                     <span className="text-ink/70">{SITE.hero.skip}</span>
                     <span className="font-bold text-ink">
                       {SITE.hero.skipCta} <span aria-hidden>→</span>
@@ -388,7 +469,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                 </li>
               </ul>
               <div className="mess-shade mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-ink/20 pt-4">
-                <p className="text-[0.95rem] leading-snug text-ink/80">{SITE.hero.what}</p>
+                <p className="text-[0.95rem] leading-snug text-ink/80">{starter ? SITE.first.what : SITE.hero.what}</p>
                 <a
                   href="#how"
                   className="whitespace-nowrap text-[0.95rem] font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent"
@@ -396,6 +477,18 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                   {SITE.hero.more} <span aria-hidden>↓</span>
                 </a>
               </div>
+              {/* the other door, kept quiet: each page is for one kind of reader */}
+              {(starter || SITE.first.open) && (
+              <p className="mess-shade mt-3 text-[0.95rem] text-ink/75">
+                {starter ? SITE.first.home.text : SITE.hero.first.text}{" "}
+                <Link
+                  href={starter ? "/" : "/first"}
+                  className="whitespace-nowrap font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent"
+                >
+                  {starter ? SITE.first.home.cta : SITE.hero.first.cta} <span aria-hidden>→</span>
+                </Link>
+              </p>
+              )}
             </div>
           )}
 
@@ -474,6 +567,52 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
             </div>
           )}
 
+          {step === "move" && move && starter && first && (
+            <div key="move" className="mess-panel">
+              {topBar}
+              <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(1.9rem,7.6vw,3rem)] leading-[1.02]`}>
+                {SITE.first.verdict[first.piece].before}
+                <span className="mess-word">
+                  {SITE.first.verdict[first.piece].mark}
+                  <Scribble />
+                </span>
+                {SITE.first.verdict[first.piece].after}
+              </h2>
+              <p className="mb-7 mt-3 max-w-md text-[1.05rem] leading-snug text-ink/80">{first.line}</p>
+              {moveCard}
+              {firstPiece?.first && <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/75">{firstPiece.first}</p>}
+              {after.length > 0 && (
+                <div className="mt-8 max-w-md">
+                  <p className="eyebrow">{SITE.first.plan}</p>
+                  <ol className="mt-3 space-y-2">
+                    {after.map((w) => (
+                      <li key={w.piece.key} className="flex gap-3 text-[1rem] leading-snug text-ink/85">
+                        <span className="font-display font-extrabold text-accent">{w.week + 1}</span>
+                        <span>
+                          <span className="font-semibold text-ink">{w.piece.name}.</span> {w.piece.done}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              <p className="mt-8 max-w-md text-[1.02rem] leading-snug text-ink">{SITE.first.next}</p>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+                <button type="button" className="btn btn-primary btn-big" onClick={() => toForm(true)}>
+                  {SITE.first.cta} <span aria-hidden>→</span>
+                </button>
+                <p className="text-sm font-medium text-ink/75">{SITE.first.ctaNote}</p>
+              </div>
+              <button
+                type="button"
+                onClick={reset}
+                className="mt-6 text-sm font-semibold text-sub underline decoration-line decoration-2 underline-offset-4 transition hover:text-ink"
+              >
+                {SITE.move.again}
+              </button>
+            </div>
+          )}
+
           {step === "move" && move && note && problem && (
             <div key="move" className="mess-panel">
               {topBar}
@@ -489,11 +628,43 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
               {moveCard}
               <p className="mt-8 max-w-md text-[1.02rem] leading-snug text-ink">{SITE.move.next}</p>
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <button type="button" className="btn btn-primary btn-big" onClick={() => go("call")}>
+                <button type="button" className="btn btn-primary btn-big" onClick={() => toForm(false)}>
                   {SITE.move.cta} <span aria-hidden>→</span>
                 </button>
                 <p className="text-sm font-medium text-ink/75">{SITE.move.ctaNote}</p>
               </div>
+
+              {/* the gap, for the part they tapped: a list they tick, never a score */}
+              {part && (
+                <div className="mt-9 border-t border-ink/15 pt-6">
+                  <p className="font-display text-[1.35rem] font-bold leading-tight text-ink">{SITE.check.title(PART_NAME[part].toLowerCase())}</p>
+                  <p className="mt-1 text-sm font-medium text-ink/75">{SITE.check.hint}</p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {partPieces.map((p) => (
+                      <button key={p.key} type="button" className="pick" aria-pressed={have.includes(p.key)} onClick={() => toggleHave(p.key)}>
+                        {p.have}
+                      </button>
+                    ))}
+                  </div>
+                  {checked && (
+                    <p className="mt-4 text-[1rem] leading-snug text-ink" aria-live="polite">
+                      {have.length === partPieces.length ? (
+                        SITE.check.all
+                      ) : (
+                        <>
+                          <span className="font-bold">{SITE.check.some(have.length)}</span> Not yet:{" "}
+                          {partPieces
+                            .filter((p) => !have.includes(p.key))
+                            .map((p) => p.name)
+                            .join(" · ")}
+                          . <span className="text-ink/75">{SITE.check.plan}</span>
+                        </>
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={reset}
@@ -508,9 +679,9 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
             <form key="call" className="mess-panel" onSubmit={submit} noValidate>
               {start === "pile" && topBar}
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.2rem,9vw,4rem)] leading-[0.98]`}>
-                {SITE.call.title}
+                {kit ? SITE.kit.title : SITE.call.title}
               </h2>
-              <p className="mt-3 text-lg text-ink/80">{SITE.call.sub}</p>
+              <p className="mt-3 text-lg text-ink/80">{kit ? SITE.kit.sub : SITE.call.sub}</p>
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <label className="block">
@@ -531,7 +702,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                 </label>
               </div>
 
-              {!note && (
+              {!note && !first && (
                 <label className="mt-3 block">
                   <span className="mb-1.5 block text-sm font-semibold text-ink/85">
                     {SITE.call.said} <span className="font-normal text-ink/60">{SITE.call.saidHint}</span>
@@ -540,6 +711,22 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                 </label>
               )}
 
+              {kit ? (
+                <div className="mt-4 grid grid-cols-2 gap-2.5" role="group" aria-label={SITE.kit.title}>
+                  {(["kit", "talk"] as const).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="opt !min-h-[3.1rem] justify-center !px-3 !text-[0.95rem]"
+                      aria-pressed={want === k}
+                      onClick={() => setWant(k)}
+                    >
+                      {SITE.kit.want[k]}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+              <>
               <div className="mt-4 grid grid-cols-2 gap-2.5" role="group" aria-label={SITE.call.title}>
                 {(["call", "text"] as const).map((k) => (
                   <button
@@ -572,6 +759,8 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                   ))}
                 </div>
               </div>
+              </>
+              )}
 
               {/* bots fill every field; people never see this one */}
               <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
@@ -583,11 +772,9 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
               )}
 
               <button type="submit" disabled={busy} className="btn btn-primary btn-big mt-6 w-full justify-center disabled:opacity-60 sm:w-auto">
-                {busy ? SITE.call.sending : SITE.call.submit} {!busy && <span aria-hidden>→</span>}
+                {busy ? SITE.call.sending : kit ? SITE.kit.submit : SITE.call.submit} {!busy && <span aria-hidden>→</span>}
               </button>
-              <p className="mt-3 text-sm text-ink/75">
-                {SITE.call.who} {SITE.call.fine}
-              </p>
+              <p className="mt-3 text-sm text-ink/75">{kit ? SITE.kit.fine : `${SITE.call.who} ${SITE.call.fine}`}</p>
               {CALL.priceLine && <p className="mt-1 text-sm text-sub">{CALL.priceLine}</p>}
               {CALL.phone && (
                 <p className="mt-3 text-sm text-sub">
@@ -612,6 +799,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                 </div>
               )}
 
+              {!kit && (
               <div className="mt-7 border-t border-ink/15 pt-5">
                 <p className="eyebrow">{SITE.call.stepsTitle}</p>
                 <ol className="mt-3 space-y-2">
@@ -623,6 +811,7 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
                   ))}
                 </ol>
               </div>
+              )}
             </form>
           )}
 
@@ -631,8 +820,8 @@ export function Experience({ nav, start = "pile" }: { nav?: React.ReactNode; sta
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.6rem,11vw,5rem)] leading-[0.95]`}>
                 {SITE.sent.title(firstName)}
               </h2>
-              <p className="mt-4 text-xl text-ink/85">{SITE.sent.line(prefer)}</p>
-              {CALL.bookingUrl && (
+              <p className="mt-4 text-xl text-ink/85">{kit ? (want === "talk" ? SITE.kit.sentTalk : SITE.kit.sent) : SITE.sent.line(prefer)}</p>
+              {CALL.bookingUrl && !kit && (
                 <a href={CALL.bookingUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-big mt-6">
                   {SITE.sent.book} <span aria-hidden>→</span>
                 </a>

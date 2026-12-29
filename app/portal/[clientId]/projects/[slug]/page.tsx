@@ -5,6 +5,8 @@ import { Curriculum } from "@/components/Curriculum";
 import { TaskCard } from "@/components/TaskCard";
 import { Thread } from "@/components/Thread";
 import { ProjectPulse } from "@/components/ProjectPulse";
+import { PlanView } from "@/components/plan/PlanView";
+import { planState } from "@/lib/plan";
 import { requireUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/meta";
 import { getLessonProgress, viewItem, loadProject } from "@/lib/progress";
@@ -25,6 +27,63 @@ export default async function PortalProject({
   const sections = project.sections.map((s) => ({ ...s, items: s.items.map((it) => viewItem(it, done)) }));
   const watchFor = (t: (typeof project.tasks)[number]) =>
     t.lessons.map((tl) => ({ lessonId: tl.lessonId, title: tl.lesson.title, done: done.has(tl.lessonId) }));
+
+  // A plan project leads with the board. Its weekly moves live there, so they
+  // stay out of the plain to-do lists and the folder view below.
+  const plan = planState(project.plan, sections, project.tasks);
+  if (plan) {
+    const coach = viewer.role === "ADMIN";
+    const first = project.business.client.user.name.split(" ")[0];
+    const extraTasks = project.tasks.filter((t) => !t.pieceKey);
+    const extraSections = sections.filter((s) => !s.pieceKey);
+    // on their own: no thread, unless the coach has already written in it
+    const showThread = plan.plan.mode === "COACHED" || project.messages.length > 0;
+    return (
+      <div className="mx-auto max-w-5xl space-y-8 px-5 py-10 sm:px-6 sm:py-12">
+        <div>
+          <Link href={`/portal/${clientId}`} className="text-sm text-faint hover:text-sub">
+            ← Your portal
+          </Link>
+          <h1 className="mt-2 font-display text-3xl font-black text-ink">{project.business.name}</h1>
+          <p className="text-sm text-faint">{project.title}</p>
+        </div>
+
+        <PlanView projectId={project.id} state={plan} coach={coach} clientId={clientId} first={first} />
+
+        {extraTasks.length > 0 && (
+          <section>
+            <h2 className="mb-3 font-display text-2xl font-extrabold tracking-tight text-ink">Also on the list</h2>
+            <div className="space-y-3">
+              {extraTasks.map((t) => (
+                <TaskCard key={t.id} task={t} perspective="CLIENT" watch={watchFor(t)} clientId={clientId} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {extraSections.length > 0 && (
+          <section>
+            <h2 className="mb-3 font-display text-2xl font-extrabold tracking-tight text-ink">More from your coach</h2>
+            <Curriculum sections={extraSections} completable clientId={clientId} />
+          </section>
+        )}
+
+        {showThread ? (
+          <section className="card p-5">
+            <h2 className="mb-4 font-display text-2xl font-extrabold tracking-tight text-ink">Your coach</h2>
+            <Thread projectId={project.id} messages={project.messages} viewerId={viewer.id} />
+          </section>
+        ) : (
+          <p className="text-sm text-faint">
+            On your own means no coach reviews. Want a person to look at your work each week?{" "}
+            <Link href="/start" className="font-semibold text-sub underline decoration-accent decoration-2 underline-offset-4 hover:text-ink">
+              Talk to us about coaching
+            </Link>
+          </p>
+        )}
+      </div>
+    );
+  }
 
   const yourTasks = project.tasks.filter((t) => t.assignedTo === "CLIENT");
   const michaelsTasks = project.tasks.filter((t) => t.assignedTo === "ADMIN");

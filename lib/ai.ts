@@ -44,6 +44,59 @@ export function aiProviderModel(): string {
   return process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5";
 }
 
+// ---- Quick help: direction, not answers ----
+//
+// A short reply for a client who's stuck on this week's piece. It runs only
+// when a key is set; without one (or if the call fails) the portal still
+// answers from the board itself, so this is never the only help on the page.
+
+const DIRECTION_SYSTEM = `You are the quick-help voice inside Messy Launch, a coaching program that builds the business side of a small business one piece a week. An owner is stuck on this week's piece and has typed a question.
+
+Give direction, not the finished answer:
+1. In one sentence, name what is actually in the way.
+2. Give the next two or three small steps they can take today, in the terms of their kind of work.
+3. Make the call a good coach would make, and say plainly that it is okay to go with it.
+
+Never write the finished thing for them (no complete bios, posts, scripts or price lists). The shape of it and one short example fragment is the most you give: it has to be theirs to work in their business. Never promise income, customers or results. If the question is outside business, say so in a line and point them back to this week's piece.
+
+Under 120 words. Plain words, short sentences, no headings, no lists longer than three items.`;
+
+export async function coachDirection(question: string, context: string): Promise<string | null> {
+  const provider = aiProvider();
+  if (!provider) return null;
+  const user = `${context}\n\nTheir question: ${question}`;
+  try {
+    if (provider === "deepseek") {
+      const deepseek = new OpenAI({ baseURL: "https://api.deepseek.com/v1", apiKey: process.env.DEEPSEEK_API_KEY!, timeout: 12_000, maxRetries: 0 });
+      const res = await deepseek.chat.completions.create({
+        model: aiProviderModel(),
+        max_tokens: 400,
+        messages: [
+          { role: "system", content: DIRECTION_SYSTEM },
+          { role: "user", content: user },
+        ],
+      });
+      return res.choices[0]?.message?.content?.trim() || null;
+    }
+    const anthropic = new Anthropic();
+    const res = await anthropic.messages.create(
+      // room for the model's own thinking as well as the short reply
+      { model: aiProviderModel(), max_tokens: 2000, system: DIRECTION_SYSTEM, messages: [{ role: "user", content: user }] },
+      { timeout: 12_000, maxRetries: 0 }
+    );
+    if (res.stop_reason === "refusal") return null;
+    const out = res.content
+      .filter((b) => b.type === "text")
+      .map((b) => (b.type === "text" ? b.text : ""))
+      .join("\n")
+      .trim();
+    return out || null;
+  } catch (e) {
+    console.warn("[quick help] AI direction unavailable", e);
+    return null;
+  }
+}
+
 // ---- Constants ----
 
 const ITEM_TYPE_LIST =

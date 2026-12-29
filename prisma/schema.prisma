@@ -66,6 +66,7 @@ model Business {
   currentState String? // what the business looks like now
   services    String? // comma-separated: what Messy Launch did for them
   isPublished Boolean @default(false) // show on the public portfolio?
+  trade       String? // kind of work: a key from the trades list in lib/site.ts ("sales", "cars"…)
 
   // the person/team behind the business — a shoutout, not just the business bio
   founderName     String?
@@ -221,6 +222,10 @@ model Project {
   status      String    @default("ACTIVE") // ACTIVE | ON_HOLD | COMPLETE
   dueDate     DateTime?
   createdAt   DateTime  @default(now())
+  // Set when this project is a week-by-week plan built from the board
+  // (lib/board.ts): what the client told us, what they already had in place,
+  // and how it runs (with a coach, or on their own). Shape: PlanData in lib/plan.ts.
+  plan        Json?
 
   sections ProjectSection[]
   tasks    Task[]
@@ -233,6 +238,9 @@ model ProjectSection {
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   title     String
   order     Int     @default(0)
+  // In a plan, each section is one week and builds one piece of the board
+  // ("thing", "feeder"…). "map" is the "start here" section that opens a plan.
+  pieceKey  String?
 
   items ProjectItem[]
 }
@@ -267,6 +275,8 @@ model Task {
   status         String    @default("OPEN")   // OPEN | SUBMITTED | APPROVED | CHANGES_REQUESTED
   dueDate        DateTime?
   submissionNote String?   // what was turned in / a link to it
+  reviewNote     String?   // the reviewer's written feedback (what worked, one fix, the decision)
+  pieceKey       String?   // in a plan: the board piece this task is the weekly move for
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

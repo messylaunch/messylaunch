@@ -10,11 +10,15 @@ export type TaskLike = {
   status: string;
   dueDate: Date | null;
   submissionNote: string | null;
+  reviewNote?: string | null;
 };
 
 // "Watch first" course videos picked for a task. `done` comes from the
 // client's lesson progress, so a video watched anywhere shows checked here.
 export type WatchItem = { lessonId: string; title: string; done: boolean };
+
+const field =
+  "w-full rounded-lg border border-line bg-card2 px-3 py-1.5 text-sm placeholder:text-faint focus:border-accent focus:outline-none";
 
 // perspective: who is looking at this card — "ADMIN" (you) or "CLIENT".
 // You submit tasks assigned to you; the other side reviews what you submitted.
@@ -101,6 +105,15 @@ export function TaskCard({
         </p>
       )}
 
+      {task.reviewNote && (
+        <div className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-sm text-ink">
+          <p className="font-mono text-[0.6rem] uppercase tracking-[0.2em] text-accent">
+            {task.assignedTo === "CLIENT" ? "Feedback" : "Their note"}
+          </p>
+          <p className="mt-1 whitespace-pre-line">{task.reviewNote}</p>
+        </div>
+      )}
+
       {canSubmit && (
         <form action={submitTask} className="flex gap-2 pt-1">
           <input type="hidden" name="taskId" value={task.id} />
@@ -116,22 +129,35 @@ export function TaskCard({
       )}
 
       {canReview && (
-        <div className="flex gap-2 pt-1">
-          <form action={reviewTask}>
-            <input type="hidden" name="taskId" value={task.id} />
-            <input type="hidden" name="decision" value="APPROVED" />
-            <button className="rounded-lg border border-ok/40 bg-ok/15 px-3 py-1.5 text-sm font-semibold text-ok transition hover:bg-ok/25">
-              ✓ Approve
+        <form action={reviewTask} className="space-y-2 pt-1">
+          <input type="hidden" name="taskId" value={task.id} />
+          {perspective === "ADMIN" ? (
+            // the coach's review: three short lines beat one long paragraph
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input name="worked" maxLength={600} placeholder="What worked" aria-label="What worked" className={field} />
+              <input name="fix" maxLength={600} placeholder="One thing to fix" aria-label="One thing to fix" className={field} />
+              <input name="call" maxLength={600} placeholder="The call: good to use?" aria-label="The call" className={field} />
+            </div>
+          ) : (
+            <input name="reviewNote" maxLength={600} placeholder="Anything to add? (optional)" aria-label="A note" className={field} />
+          )}
+          <div className="flex gap-2">
+            <button
+              name="decision"
+              value="APPROVED"
+              className="rounded-lg border border-ok/40 bg-ok/15 px-3 py-1.5 text-sm font-semibold text-ok transition hover:bg-ok/25"
+            >
+              ✓ {perspective === "ADMIN" ? "It's in place" : "Approve"}
             </button>
-          </form>
-          <form action={reviewTask}>
-            <input type="hidden" name="taskId" value={task.id} />
-            <input type="hidden" name="decision" value="CHANGES_REQUESTED" />
-            <button className="rounded-lg border border-err/40 bg-err/10 px-3 py-1.5 text-sm font-semibold text-err hover:bg-err/20">
-              Request changes
+            <button
+              name="decision"
+              value="CHANGES_REQUESTED"
+              className="rounded-lg border border-err/40 bg-err/10 px-3 py-1.5 text-sm font-semibold text-err hover:bg-err/20"
+            >
+              {perspective === "ADMIN" ? "One more pass" : "Request changes"}
             </button>
-          </form>
-        </div>
+          </div>
+        </form>
       )}
 
       {mine && task.status === "CHANGES_REQUESTED" && (

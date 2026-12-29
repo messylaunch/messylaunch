@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { notify, projectParties } from "./notify";
-import { getSessionUser } from "./auth";
+import { INVITE_TOKEN_DAYS, appBaseUrl, getSessionUser, hashToken, newRawToken } from "./auth";
+import { sendLoginEmail } from "./mail";
+import { OFFER, findTrade } from "./site";
+import { ALL_KEYS, LAUNCH, PART_NAME, findPiece, launchReady } from "./board";
+import { intakeFrom, mapRows, newPlan, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
+import { fmtDate } from "./meta";
 
 function revalidateAll() {
   revalidatePath("/admin");
@@ -48,6 +53,21 @@ export async function postMessage(formData: FormData) {
 }
 
 // --- Tasks / requests ---
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+// A coach's review comes in three short parts (what worked, the one fix, the
+// call). Anyone else's is a single note. Either way it is stored as plain lines.
+function reviewNoteFrom(formData: FormData): string | null {
+  const part = (name: string) => String(formData.get(name) ?? "").trim().slice(0, 600);
+  const lines = [
+    part("worked") && `What worked: ${part("worked")}`,
+    part("fix") && `One fix: ${part("fix")}`,
+    part("call") && `The call: ${part("call")}`,
+    part("reviewNote"),
+  ].filter(Boolean);
+  return lines.length ? lines.join("\n") : null;
+}
 
 export async function createTask(formData: FormData) {
   const user = await currentUser();
@@ -120,15 +140,26 @@ export async function reviewTask(formData: FormData) {
 
   const decision = String(formData.get("decision"));
   const approved = decision === "APPROVED";
+  const reviewNote = reviewNoteFrom(formData);
   const task = await db.task.update({
-    data: { status: approved ? "APPROVED" : "CHANGES_REQUESTED" },
+    // a review with nothing written keeps whatever was said last time
+    data: { status: approved ? "APPROVED" : "CHANGES_REQUESTED", ...(reviewNote ? { reviewNote } : {}) },
     where: { id },
   });
 
+  const piece = findPiece(task.pieceKey);
   const assignee = task.assignedTo === "CLIENT" ? parties.clientUserId : parties.adminId;
   await notify([assignee], (userId) => ({
-    title: approved ? `✅ Approved: ${task.title}` : `🔁 Changes requested: ${task.title}`,
-    body: `On ${parties.project.title}`,
+    title: approved
+      ? piece
+        ? `✅ In place: ${piece.name}`
+        : `✅ Approved: ${task.title}`
+      : `🔁 One more pass: ${piece?.name ?? task.title}`,
+    body: reviewNote
+      ? clip(reviewNote.replace(/\n+/g, " · "), 110)
+      : approved && piece
+        ? "Pick your next move."
+        : `On ${parties.project.title}`,
     href: parties.hrefFor(userId),
   }));
   revalidateAll();
@@ -221,6 +252,291 @@ export async function addLessonsToProject(formData: FormData) {
       data: { sectionId, lessonId: l.id, title: l.title, type: l.type, order: ++order },
     });
   }
+  revalidateAll();
+}
+
+// --- Clients (Mission Control) ---
+
+function slugify(s: string) {
+  return (
+    s
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "business"
+  );
+}
+
+async function freeBusinessSlug(base: string) {
+  let slug = base;
+  for (let i = 2; await db.business.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${base}-${i}`;
+  return slug;
+}
+
+// Add a client by hand: their login, their client record and their business,
+// in one go. They get in with a login link made on their client page.
+export async function createClient(formData: FormData) {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+
+  const str = (name: string, max: number) => String(formData.get(name) ?? "").trim().slice(0, max);
+  const name = str("name", 80);
+  const email = str("email", 160).toLowerCase();
+  const phone = str("phone", 30);
+  const businessName = str("businessName", 80) || name;
+  const trade = findTrade(str("trade", 16))?.key ?? null;
+  const notes = str("notes", 2000);
+
+  // send the form back filled in, with what went wrong
+  const back = (error: string): never => {
+    const q = new URLSearchParams({ error, name, email, phone, businessName, trade: trade ?? "", notes });
+    redirect(`/admin/clients/new?${q}`);
+  };
+  if (!name) back("name");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) back("email");
+  if (await db.user.findUnique({ where: { email }, select: { id: true } })) back("exists");
+
+  const client = await db.client.create({
+    data: {
+      phone: phone || null,
+      notes: notes || null,
+      user: { create: { name, email, role: "CLIENT" } },
+      businesses: { create: { name: businessName, slug: await freeBusinessSlug(slugify(businessName)), trade } },
+    },
+    include: { businesses: true },
+  });
+  const start = str("start", 10);
+  if (start === "COACHED" || start === "SOLO") await createPlanProject(client.businesses[0].id, start);
+
+  revalidatePath("/admin/clients");
+  redirect(`/admin/clients/${client.id}?created=1`);
+}
+
+export type LoginLinkState = { link?: string; emailed?: boolean; emailError?: boolean; error?: string };
+
+// Make a one-time login link for a client, for the owner to text or email.
+// Only an admin can make one, only for a client account, and only the hash is
+// stored: the link is shown once, here.
+export async function createLoginLink(_prev: LoginLinkState, formData: FormData): Promise<LoginLinkState> {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+
+  const target = await db.user.findUnique({ where: { id: String(formData.get("userId") ?? "") } });
+  if (!target || target.role !== "CLIENT") return { error: "That client wasn't found." };
+
+  const raw = newRawToken();
+  await db.loginToken.create({
+    data: {
+      tokenHash: hashToken(raw),
+      userId: target.id,
+      expiresAt: new Date(Date.now() + INVITE_TOKEN_DAYS * 24 * 60 * 60 * 1000),
+    },
+  });
+  const link = `${appBaseUrl()}/api/auth/verify?token=${raw}`;
+
+  if (formData.get("send") === "email") {
+    if (!process.env.RESEND_API_KEY) return { link, emailError: true };
+    try {
+      await sendLoginEmail(target.email, link, { invite: true, days: INVITE_TOKEN_DAYS });
+      return { link, emailed: true };
+    } catch (e) {
+      console.warn("[login link] email did not send", e);
+      return { link, emailError: true };
+    }
+  }
+  return { link };
+}
+
+// --- Plans: the board, run week by week (lib/board.ts, lib/plan.ts) ---
+
+const planInclude = { sections: { include: { items: true } }, tasks: true } as const;
+
+async function loadPlan(projectId: string) {
+  const project = await db.project.findUnique({ where: { id: projectId }, include: planInclude });
+  const state = project ? planState(project.plan, project.sections, project.tasks) : null;
+  return project && state ? { project, state } : null;
+}
+
+// One plan per business. Returns the plan's project (the existing one if there is one).
+async function createPlanProject(businessId: string, mode: PlanMode) {
+  const business = await db.business.findUnique({ where: { id: businessId }, include: { projects: true } });
+  if (!business) return null;
+  const existing = business.projects.find((p) => p.plan !== null);
+  if (existing) return existing;
+
+  let slug = `${business.slug}-plan`;
+  for (let i = 2; await db.project.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${business.slug}-plan-${i}`;
+
+  const map = mapRows(mode);
+  return db.project.create({
+    data: {
+      businessId,
+      slug,
+      title: `${OFFER.weeks}-week plan`,
+      description: "One piece a week: pick it, do the small steps, turn it in, get it looked at. Then the next one.",
+      status: "ACTIVE",
+      dueDate: new Date(Date.now() + OFFER.weeks * 7 * 24 * 60 * 60 * 1000),
+      plan: newPlan(mode, business.trade),
+      sections: { create: { ...map.section, items: { create: map.items } } },
+    },
+  });
+}
+
+// Mission Control: start a client on the board.
+export async function startPlan(formData: FormData) {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+
+  const mode: PlanMode = formData.get("mode") === "SOLO" ? "SOLO" : "COACHED";
+  const project = await createPlanProject(String(formData.get("businessId") ?? ""), mode);
+  if (!project) return;
+
+  const parties = await projectParties(project.id);
+  if (parties) {
+    await notify([parties.clientUserId], (userId) => ({
+      title: "🚀 Your plan is ready",
+      body: "Start by telling us where things stand. It takes about three minutes.",
+      href: parties.hrefFor(userId),
+    }));
+  }
+  revalidateAll();
+  redirect(`/admin/projects/${project.slug}`);
+}
+
+// The client feeds their business in (or the coach does it with them on a call).
+export async function saveIntake(formData: FormData) {
+  const projectId = String(formData.get("projectId"));
+  const { user, parties } = await requireParticipant(projectId);
+  const project = await db.project.findUnique({ where: { id: projectId } });
+  const current = readPlan(project?.plan);
+  if (!project || !current) return;
+
+  const plan = intakeFrom(formData, current);
+  await db.$transaction([
+    db.project.update({ where: { id: projectId }, data: { plan } }),
+    db.business.update({ where: { id: project.businessId }, data: { trade: plan.trade } }),
+  ]);
+
+  if (user.id !== parties.adminId && plan.mode === "COACHED") {
+    const state = planState(plan, [], []);
+    await notify([parties.adminId], (userId) => ({
+      title: `🧭 ${parties.clientName} told you where things stand`,
+      body: `${state?.count ?? 0} of ${state?.total ?? ALL_KEYS.length} in place${plan.loudest ? ` · loudest: ${PART_NAME[plan.loudest]}` : ""}${plan.said ? ` · “${clip(plan.said, 60)}”` : ""}`,
+      href: parties.hrefFor(userId),
+    }));
+  }
+  revalidateAll();
+}
+
+// Pick the next piece to build. The client picks from the board; the coach
+// can assign any piece. One move at a time.
+export async function pickMove(formData: FormData) {
+  const projectId = String(formData.get("projectId"));
+  const { user, parties } = await requireParticipant(projectId);
+  const loaded = await loadPlan(projectId);
+  if (!loaded) return;
+  const { state } = loaded;
+  const isAdmin = user.id === parties.adminId;
+
+  const key = String(formData.get("pieceKey") ?? "");
+  const piece = findPiece(key);
+  if (!piece) return;
+  if (state.current) return; // finish this week's move first
+  if (state.needsIntake && !isAdmin) return; // tell us where things stand first
+  if (state.placed.has(key) || state.status[key] === "skip" || state.weeks.some((w) => w.piece.key === key)) return; // already there, or not for them
+  // The client picks from what's on offer. The coach can assign any piece,
+  // though the push still waits for what it points at.
+  const built = state.weeks.filter((w) => w.task.status === "APPROVED").length;
+  if (!isAdmin && !state.next.some((n) => n.piece.key === key)) return;
+  if (key === LAUNCH.key && !launchReady(state.placed, isAdmin ? 4 : built)) return;
+
+  const rows = weekRows(piece, state.trade, state.week);
+  await db.$transaction([
+    db.projectSection.create({ data: { projectId, ...rows.section, items: { create: rows.items } } }),
+    db.task.create({ data: { projectId, ...rows.task } }),
+  ]);
+
+  const other = isAdmin ? parties.clientUserId : parties.adminId;
+  if (isAdmin || state.plan.mode === "COACHED") {
+    await notify([other], (userId) => ({
+      title: isAdmin ? `🎯 This week: ${piece.name}` : `🎯 ${parties.clientName} picked: ${piece.name}`,
+      body: isAdmin ? rows.task.title : `${weekLabel(piece, state.week)}. Due ${fmtDate(rows.task.dueDate)}.`,
+      href: parties.hrefFor(userId),
+    }));
+  }
+  revalidateAll();
+}
+
+// Mission Control: swap this week's piece for another, as long as nothing has
+// been turned in yet.
+export async function swapMove(formData: FormData) {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+  const projectId = String(formData.get("projectId"));
+  const loaded = await loadPlan(projectId);
+  const cur = loaded?.state.current;
+  if (!loaded || !cur || cur.task.status !== "OPEN" || cur.task.submissionNote) return;
+
+  await db.$transaction([
+    db.task.delete({ where: { id: cur.task.id } }),
+    ...(cur.section ? [db.projectSection.delete({ where: { id: cur.section.id } })] : []),
+  ]);
+  revalidateAll();
+}
+
+// The kit (no coach): the client checks their own work against the piece's
+// list. Every box ticked and something turned in puts the piece in place.
+export async function selfCheck(formData: FormData) {
+  const id = String(formData.get("taskId"));
+  const existing = await db.task.findUnique({ where: { id }, include: { project: true } });
+  if (!existing) return;
+  const { user, parties } = await requireParticipant(existing.projectId);
+  if (user.id !== parties.clientUserId) return;
+
+  const plan = readPlan(existing.project.plan);
+  const piece = findPiece(existing.pieceKey);
+  if (!plan || plan.mode !== "SOLO" || !piece || existing.status === "APPROVED") return;
+
+  const note = String(formData.get("submissionNote") ?? "").trim().slice(0, 2000);
+  const ticks = new Set(formData.getAll("ok").map(String)).size;
+  // in place only once it has left their phone, there's something to show for
+  // it, and it holds up against the piece's own list
+  const passed = !!note && formData.get("left") === "yes" && ticks >= piece.check.length;
+  await db.task.update({
+    where: { id },
+    data: passed
+      ? { status: "APPROVED", submissionNote: note, reviewNote: `In place. ${piece.okay}` }
+      : { submissionNote: note || existing.submissionNote },
+  });
+  revalidateAll();
+}
+
+// Mission Control: switch a plan between coached and on-their-own.
+export async function setPlanMode(formData: FormData) {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+  const projectId = String(formData.get("projectId"));
+  const project = await db.project.findUnique({ where: { id: projectId } });
+  const plan = readPlan(project?.plan);
+  if (!plan) return;
+  await db.project.update({ where: { id: projectId }, data: { plan: { ...plan, mode: formData.get("mode") === "SOLO" ? "SOLO" : "COACHED" } } });
+  revalidateAll();
+}
+
+// Mission Control: mark a piece as not for this business (or put it back).
+// It drops out of the count and out of what gets suggested.
+export async function toggleSkip(formData: FormData) {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+  const projectId = String(formData.get("projectId"));
+  const key = String(formData.get("pieceKey") ?? "");
+  const loaded = await loadPlan(projectId);
+  if (!loaded || !ALL_KEYS.includes(key)) return;
+  const { state } = loaded;
+  if (state.weeks.some((w) => w.piece.key === key)) return; // already being built here
+  const skip = state.plan.skip.includes(key) ? state.plan.skip.filter((k) => k !== key) : [...state.plan.skip, key];
+  await db.project.update({ where: { id: projectId }, data: { plan: { ...state.plan, skip } } });
   revalidateAll();
 }
 

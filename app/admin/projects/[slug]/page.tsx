@@ -9,6 +9,8 @@ import { ProjectPulse } from "@/components/ProjectPulse";
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { BriefButton } from "@/components/BriefButton";
 import { LessonPicker } from "@/components/LessonPicker";
+import { PlanView } from "@/components/plan/PlanView";
+import { planState } from "@/lib/plan";
 import { createTask, addLessonsToProject } from "@/lib/actions";
 import { getLessonProgress, viewItem, loadProject } from "@/lib/progress";
 import { requireAdmin } from "@/lib/auth";
@@ -40,8 +42,12 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
   const watchFor = (t: (typeof project.tasks)[number]) =>
     t.lessons.map((tl) => ({ lessonId: tl.lessonId, title: tl.lesson.title, done: done.has(tl.lessonId) }));
   const status = PROJECT_STATUS[project.status] ?? PROJECT_STATUS.ACTIVE;
-  const clientTasks = project.tasks.filter((t) => t.assignedTo === "CLIENT");
+  // A plan's weekly moves are run from the board, not the plain task lists.
+  const plan = planState(project.plan, sections, project.tasks);
+  const first = project.business.client.user.name.split(" ")[0];
+  const clientTasks = project.tasks.filter((t) => t.assignedTo === "CLIENT" && !(plan && t.pieceKey));
   const adminTasks = project.tasks.filter((t) => t.assignedTo === "ADMIN");
+  const folders = plan ? sections.filter((s) => !s.pieceKey) : sections;
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
@@ -62,19 +68,39 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
         {project.description && <p className="mt-3 max-w-3xl text-sub">{project.description}</p>}
       </div>
 
-      <ProjectPulse tasks={project.tasks} items={sections.flatMap((s) => s.items)} />
-      <BriefButton slug={project.slug} />
+      {plan ? (
+        <>
+          <p className="-mt-4 text-sm">
+            <Link
+              href={`/portal/${clientId}/projects/${project.slug}`}
+              className="font-semibold text-sub underline decoration-accent decoration-2 underline-offset-4 hover:text-ink"
+            >
+              See it the way {first} sees it →
+            </Link>
+          </p>
+          <PlanView projectId={project.id} state={plan} coach clientId={clientId} first={first} />
+        </>
+      ) : (
+        <>
+          <ProjectPulse tasks={project.tasks} items={sections.flatMap((s) => s.items)} />
+          <BriefButton slug={project.slug} />
+        </>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Left: tasks */}
         <div className="space-y-6">
           <section>
-            <h2 className="mb-3 text-lg font-bold text-ink">📤 Client owes ({clientTasks.length})</h2>
+            <h2 className="mb-3 text-lg font-bold text-ink">
+              📤 {plan ? "Other things the client owes" : "Client owes"} ({clientTasks.length})
+            </h2>
             <div className="space-y-3">
               {clientTasks.map((t) => (
                 <TaskCard key={t.id} task={t} perspective="ADMIN" watch={watchFor(t)} clientId={clientId} />
               ))}
-              {clientTasks.length === 0 && <p className="text-sm text-faint">Nothing requested from the client yet.</p>}
+              {clientTasks.length === 0 && (
+                <p className="text-sm text-faint">{plan ? "Nothing outside the weekly move." : "Nothing requested from the client yet."}</p>
+              )}
             </div>
           </section>
 
@@ -134,8 +160,12 @@ export default async function ProjectDetail({ params }: { params: Promise<{ slug
       </div>
 
       <section>
-        <h2 className="mb-3 text-lg font-bold text-ink">📚 Project content</h2>
-        <Curriculum sections={sections} completable clientId={clientId} />
+        <h2 className="mb-3 text-lg font-bold text-ink">📚 {plan ? "Extra content" : "Project content"}</h2>
+        {plan && folders.length === 0 ? (
+          <p className="text-sm text-faint">Each week&apos;s lesson and steps live on the board above. Videos you pull in below show up in that week.</p>
+        ) : (
+          <Curriculum sections={folders} completable clientId={clientId} />
+        )}
         {project.sections.length > 0 && (
           <form action={addLessonsToProject} className="card mt-4 space-y-3 p-5">
             <h3 className="font-bold text-ink">+ Pull in course videos</h3>

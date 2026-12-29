@@ -11,12 +11,32 @@ export default async function ClientsPage() {
       businesses: { include: { niche: true, projects: true } },
       enrollments: { include: { course: true } },
     },
+    orderBy: { user: { name: "asc" } },
   });
 
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="font-display text-3xl font-black text-ink">Clients 👥</h1>
-      <p className="mt-1 text-sub">Every client, their businesses, and what you&apos;re working on together.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-black text-ink">Clients 👥</h1>
+          <p className="mt-1 text-sub">Every client, their businesses, and what you&apos;re working on together.</p>
+        </div>
+        <Link href="/admin/clients/new" className="btn btn-primary">
+          + Add a client
+        </Link>
+      </div>
+
+      {clients.length === 0 && (
+        <div className="card mt-8 p-8 text-center">
+          <p className="font-display text-xl font-black text-ink">No clients yet.</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-sub">
+            Add your first one. You&apos;ll get a login link to send them, and you can start their plan right away.
+          </p>
+          <Link href="/admin/clients/new" className="btn btn-primary mt-5">
+            Add a client
+          </Link>
+        </div>
+      )}
 
       <div className="mt-8 grid gap-5 md:grid-cols-2">
         {clients.map((c) => (

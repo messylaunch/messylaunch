@@ -35,3 +35,8 @@ export function isOverdue(d: Date | string | null | undefined) {
   if (!d) return false;
   return new Date(d).getTime() < Date.now();
 }
+
+// Whole days since a moment (for "quiet for N days").
+export function daysSince(d: Date | number) {
+  return Math.floor((Date.now() - new Date(d).getTime()) / (24 * 60 * 60 * 1000));
+}

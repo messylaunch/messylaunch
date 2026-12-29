@@ -219,6 +219,113 @@ body::before {
   transform-origin: top center;
 }
 
+/* ------------------------------ the board -------------------------------- */
+
+/* the rocket gauge: each band fills from its own floor */
+.gauge-fill {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* one of the sixteen pieces */
+.piece {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 4.4rem;
+  padding: 0.6rem 0.7rem;
+  text-align: left;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--sub);
+  border: 1.5px dashed color-mix(in oklab, var(--ink) 24%, var(--line));
+  border-radius: 0.8rem;
+  background: transparent;
+  transition: border-color 0.25s ease, background-color 0.25s ease, color 0.25s ease, transform 0.2s ease, box-shadow 0.25s ease;
+}
+.piece small {
+  font-family: var(--font-geist-mono);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.piece[data-status="had"] {
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--ink) 30%, var(--line));
+  background: var(--card2);
+  color: var(--ink);
+}
+.piece[data-status="built"] {
+  border-style: solid;
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 18%, var(--card));
+  color: var(--ink);
+}
+.piece[data-status="built"] small,
+.piece[data-status="now"] small,
+.piece[data-status="review"] small { color: var(--accent); }
+.piece[data-status="now"],
+.piece[data-status="review"] {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 24%, transparent);
+}
+.piece[data-status="next"] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+button.piece { cursor: pointer; }
+button.piece:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.piece[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 18%, var(--card));
+  color: var(--ink);
+}
+button.piece[aria-pressed="true"] small { color: var(--accent); }
+@media (hover: hover) {
+  button.piece:hover { transform: translateY(-2px); border-color: var(--accent); }
+}
+
+/* a tappable answer inside the app (portal + Mission Control) */
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--card2);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.pick:hover { border-color: color-mix(in oklab, var(--accent) 55%, var(--line)); }
+.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pick[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 15%, var(--card2));
+}
+.pick[aria-pressed="true"]::before {
+  content: "✓";
+  font-weight: 800;
+  color: var(--accent);
+}
+
 /* details/summary niceties for curriculum folders */
 details.folder > summary { list-style: none; }
 details.folder > summary::-webkit-details-marker { display: none; }
@@ -578,7 +685,7 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   html { scroll-behavior: auto; }
   .animate-flame, .animate-nudge, .mess-flat span, .mess-panel { animation: none !important; }
   button.scrap { animation: none !important; }
-  .scrap, .scrap-ghost, .opt, .heat { transition: none; }
+  .scrap, .scrap-ghost, .opt, .heat, .piece, .pick, .gauge-fill { transition: none; }
   .mess-word path { animation: none; stroke-dashoffset: 0; }
   .mess-canvas, .mess-flat, .mess-veil { transition: none; }
 }

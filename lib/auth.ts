@@ -11,6 +11,21 @@ import { db } from "./db";
 export const SESSION_COOKIE = "ml_session";
 const SESSION_DAYS = 30;
 export const LOGIN_TOKEN_MINUTES = 15;
+// A login link the owner makes for a client by hand (to text or email them)
+// lasts longer: the client may not open it the same day.
+export const INVITE_TOKEN_DAYS = 7;
+
+// Where links in emails and texts point. APP_URL wins; on Vercel the project's
+// production address (the custom domain once one is attached) is the default,
+// so links never point at localhost.
+export function appBaseUrl() {
+  return (
+    process.env.APP_URL ??
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "http://localhost:3000")
+  );
+}
 
 export function hashToken(raw: string) {
   return createHash("sha256").update(raw).digest("hex");

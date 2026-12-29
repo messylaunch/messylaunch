@@ -5,8 +5,11 @@
 // SITE with different words; the experience component reads whatever it's given.
 //
 // Ground rules for anything written here:
-//   • The reader is already good at their work and already has customers.
-//     Never talk to them like they're starting out.
+//   • The reader of `/` is already good at their work and already has
+//     customers. Never talk to them like they're starting out.
+//   • The reader of `/first` (SITE.first) is good at something and isn't paid
+//     for it yet. That page is theirs; nothing for them goes on the main stage
+//     beyond one quiet link.
 //   • No invented proof: no testimonials, numbers, or guarantees that aren't real.
 //   • Short. If a line needs a second sentence, it's probably two lines.
 
@@ -30,7 +33,12 @@ export type Trade = {
   extra: string; // what a top-priced option would add
   costs: string; // what a job really costs them
   slow: string; // what their slowest day could be the day for
+  skip?: string[]; // board pieces (lib/board.ts) that don't fit this kind of work
 };
+
+// A note on /first: what's in the way, and the board piece (lib/board.ts) that
+// answers it. "check" is the one that gets a direction instead of a piece.
+export type FirstNote = { id: string; piece: "thing" | "price" | "yes" | "list" | "check"; text: string; line: string };
 
 export type Move = { title: string; body: string };
 
@@ -54,8 +62,13 @@ export const CALL = {
   priceLine: "",
 };
 
-// How long the work together runs. Used in the two places the site mentions it.
-export const OFFER = { weeks: 8 };
+// How long the work together runs, and the two ways to do it. Prices stay off
+// the page until they're filled in here: an empty price hides the price line.
+export const OFFER = {
+  weeks: 8,
+  coach: { name: "With a coach", price: "" },
+  solo: { name: "On your own", price: "", open: false },
+};
 
 export const SITE = {
   name: "MessyLaunch",
@@ -77,6 +90,8 @@ export const SITE = {
     // one line for the person who wants to know what this is before they tap
     what: "We build the business side with you: getting known, getting booked, getting paid.",
     more: "How it works",
+    // the quiet door for someone who isn't a business yet (their page: /first)
+    first: { text: "Not getting paid for it yet?", cta: "Start here" },
   },
 
   // The pile. Phones show the first six (two per problem); wider screens show all nine.
@@ -126,11 +141,11 @@ export const SITE = {
       answer: "post",
     },
     {
-      id: "m3",
-      problem: "MEETINGS",
-      text: "Nobody buys twice.",
-      line: "They bought once. Nothing is bringing them back.",
-      answer: "repeat",
+      id: "a4",
+      problem: "AWARENESS",
+      text: "I don't know what to post.",
+      line: "You know the work cold. Nobody's shown you what to say first.",
+      answer: "post",
     },
     {
       id: "d3",
@@ -283,8 +298,37 @@ export const SITE = {
       slow: "a weekly drop",
     },
     {
+      key: "homes",
+      label: "Real estate",
+      who: "clients",
+      one: "client",
+      proof: "closings and showings",
+      room: "the open house, the HOA meeting, or the credit union",
+      ask: "“Are you buying, selling or renting, and what's your timing?”",
+      back: "“Happy home-iversary! How's the house treating you? Who do you know that's thinking about a move?”",
+      feeder: "Loan officers, insurance agents, property managers",
+      extra: "a move-in hand-off: movers, cleaners and utilities lined up",
+      costs: "your split, fees, marketing, gas and hours",
+      slow: "check-in calls with past clients",
+      skip: ["top", "raise"],
+    },
+    {
+      key: "teach",
+      label: "Teaching & classes",
+      who: "students",
+      one: "student",
+      proof: "a session in action",
+      room: "the school pickup line, the league group chat, or the community center",
+      ask: "“Who's it for, and what do they want to be able to do?”",
+      back: "“Ready for the next one? I'm opening a new round.”",
+      feeder: "Coaches, teachers, school and league organizers",
+      extra: "a one-on-one session",
+      costs: "prep time, the room, supplies",
+      slow: "a small-group session",
+    },
+    {
       key: "sales",
-      label: "Sales: cars, homes",
+      label: "Sales & commission",
       who: "clients",
       one: "client",
       proof: "happy closings",
@@ -295,6 +339,7 @@ export const SITE = {
       extra: "a faster, hands-on service",
       costs: "hours, follow-ups, driving",
       slow: "check-in calls with past clients",
+      skip: ["top", "raise"],
     },
     {
       key: "other",
@@ -354,6 +399,28 @@ export const SITE = {
     },
   },
 
+  // After the first move: the four pieces of the part they tapped. A list they
+  // tick, never a score, and it has to be able to say "you've got this part."
+  check: {
+    title: (part: string) => `Your ${part} side has four pieces.`,
+    hint: "Tap what's already true.",
+    all: "All four. You've got this part. The call is about the other two.",
+    some: (n: number) => `${n} of 4 in place.`,
+    next: "Next after this one:",
+    plan: "One piece a week. That's the plan, not a promise about your sales.",
+  },
+
+  // The plan without the calls. Not open yet: this only takes a number.
+  kit: {
+    title: "The plan, on your own.",
+    sub: "One piece a week: the why, the small steps, and a check before you move on. No calls. It isn't open yet. Leave your number and we'll text you the day it is.",
+    want: { kit: "Text me when it opens", talk: "I'd rather talk first" },
+    submit: "Put me on the list",
+    fine: "One text, the day it opens. Nothing else.",
+    sent: "You're on the list. One text, the day it opens.",
+    sentTalk: "You're on the list, and a real person will text you to set up a time.",
+  },
+
   sent: {
     title: (name: string) => `Got it, ${name}.`,
     line: (prefer: "call" | "text") =>
@@ -377,6 +444,8 @@ export const SITE = {
     after: "We work backwards from what you already do well, and build up the other three with you.",
   },
 
+  // The three "how it runs" cards the home page shows today. The walk-around,
+  // the weekly loop and the example plans below are written to replace them.
   how: {
     title: `${OFFER.weeks} weeks. Small steps. A real person.`,
     cards: [
@@ -384,9 +453,98 @@ export const SITE = {
       { name: "Take one small step", line: "Then one small step in your own business. No template." },
       {
         name: "Never stuck alone",
-        line: "Stuck late at night? The assistant answers right then. A real person checks in, and you book a call when you need one.",
+        line: "Stuck at 11pm? Quick help gives you the next small step and something to watch. A real person looks at what you turn in.",
       },
     ],
+  },
+
+  // The walk-around: the whole board, to tap through before any call.
+  walk: {
+    eyebrow: "Walk around it",
+    title: "Sixteen pieces. You already have some.",
+    sub: "Four parts, four pieces each. A piece is something that exists when it's done: a line in your bio, a price you can say, one link to book. Tap the ones that are already true for you.",
+    given: "You have customers, so this one's already yours.",
+    start: "Where we'd start",
+    startAll: "You've tapped all of them. Then the call is about pointing them at one offer.",
+    week: "What that week looks like",
+    labels: { why: "Why it works", steps: "Small steps", turnIn: "You turn in", back: "We write back" },
+    back: "What worked. One thing to fix. And the call: “Go with it. It's okay.”",
+    plan: `The lighter fill is the plan: one piece a week for ${OFFER.weeks} weeks. A plan, not a promise about your sales.`,
+    legend: { now: "in place now", plan: `built in ${OFFER.weeks} weeks` },
+    cta: "Plan my next two moves",
+    peek: "In place when:",
+  },
+
+  // How a week goes. This replaced the three "how it runs" cards.
+  loop: {
+    eyebrow: "How a week goes",
+    title: "Pick. Do. Turn in.",
+    steps: [
+      { name: "Pick", line: "One piece. The next in line, or a quick win. Your call." },
+      { name: "Do", line: "A short why, then small steps in your own business. Most take under an hour." },
+      { name: "Turn in", line: "A screenshot, a link, a number. Proof it left your phone." },
+      { name: "We write back", line: "A real person tells you what worked, one thing to fix, and makes the call: “Go with it.”" },
+    ],
+    stuck: "Stuck at 11pm? Quick help gives you the next small step and something to watch. It points the way. The answer stays yours.",
+    months: {
+      title: "Four months are coming either way.",
+      same: { name: "Without a plan", line: "Same bio. Same price. Same “I should really…”" },
+      built: { name: "A piece a week", line: "Sixteen weeks. Up to sixteen pieces built, turned in, and looked at by a person." },
+      fine: "That's the plan. What it earns is up to your market, and we won't pretend otherwise.",
+    },
+  },
+
+  examples: {
+    eyebrow: "Example plans",
+    title: "What your first weeks could look like.",
+    label: "Example plan. Not a client story. We don't have those to show yet.",
+    now: "Where it starts",
+    week: "Week",
+    weeks: "Weeks",
+    by: `In place by week ${OFFER.weeks}`,
+    foot: "Yours gets built on the call, around your actual business.",
+  },
+
+  // ----- /first: for someone who's good at something and isn't paid for it yet -----
+  first: {
+    // false until app/first/page.tsx exists: it hides the quiet link on the home stage
+    open: false,
+    meta: {
+      title: "Not getting paid for it yet? Start here · MessyLaunch",
+      description: "You've got the skill. Tap what's in the way and get the first small move toward one person paying you for one thing.",
+    },
+    lead: "You've got the skill.",
+    question: { before: "What's in the ", mark: "way", after: "?" },
+    hint: "Tap the one that sounds like you.",
+    what: "One thing. One price. One person asked. Whatever they say, you'll finally know.",
+    notes: [
+      { id: "s1", piece: "thing", text: "People say I should sell this.", line: "They're telling you there's a business in it. It needs one thing they can buy." },
+      { id: "s2", piece: "price", text: "People offer to pay. I say no.", line: "The demand is already there. What's missing is a number you can say." },
+      { id: "s3", piece: "price", text: "I charge friends sometimes.", line: "You've been paid. Now it needs a real price, the same for everyone." },
+      { id: "s4", piece: "price", text: "No idea what to charge.", line: "Nobody does at first. You find the number by saying one." },
+      { id: "s5", piece: "yes", text: "Got the gear. No customers.", line: "You're ready. It takes one person asked, not a hundred followers." },
+      { id: "s6", piece: "list", text: "Sold a few. Then nothing.", line: "A few people already said yes. They're where the next ones come from." },
+      { id: "s7", piece: "check", text: "Am I even allowed to?", line: "Good thing to ask before you take anyone's money." },
+    ] satisfies FirstNote[],
+    verdict: {
+      thing: { before: "First: ", mark: "one thing", after: "." },
+      price: { before: "First: a ", mark: "price", after: "." },
+      yes: { before: "First: one ", mark: "yes", after: "." },
+      list: { before: "First: your ", mark: "list", after: "." },
+      check: { before: "First: ", mark: "ask", after: "." },
+    },
+    // "Am I even allowed to?" gets a direction, never an answer
+    checkMove: {
+      title: "Ask the people who decide.",
+      body: "Some kinds of work need a licence or a permit, and the rules change by city and state. Call your city or county business office and ask: “I want to charge for ___. What do I need?” If a job, a school or a team is involved, ask them too. We can't give legal advice. We can help with everything after the answer.",
+    },
+    eyebrow: "Your first move · this week",
+    plan: "The three weeks after that",
+    next: "One thing, one price, one person asked. Three weeks, and then you know if it's real.",
+    cta: "Text me when the plan opens",
+    ctaNote: "The do-it-yourself plan isn't open yet. One text when it is.",
+    home: { text: "Already have customers?", cta: "This way" },
+    examplesTitle: "What the first weeks could look like.",
   },
 
   isnt: {
