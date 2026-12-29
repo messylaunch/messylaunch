@@ -11,7 +11,17 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "d8j0ntlcm91z4.cloudfront.net" }],
   },
   async redirects() {
-    return RETIRED.map((source) => ({ source, destination: "/", permanent: false }));
+    return [
+      // One public address: the project's default Vercel address forwards to the
+      // real domain. Only that exact host, so preview deploys keep working.
+      {
+        source: "/:path*",
+        has: [{ type: "host" as const, value: "messylaunch\\.vercel\\.app" }],
+        destination: "https://messylaunch.com/:path*",
+        permanent: false,
+      },
+      ...RETIRED.map((source) => ({ source, destination: "/", permanent: false })),
+    ];
   },
 };
 
