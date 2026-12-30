@@ -539,11 +539,12 @@ function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boo
 
       {state.list.length ? (
         <ul className="space-y-3">
-          {state.list.map((r) => {
+          {state.list.map((r, i) => {
             const p = r.piece;
             const core = ALL_KEYS.includes(p.key) && p.key !== LAUNCH.key;
             return (
               <li key={p.key} className={`card p-4 sm:p-5 ${r.start ? "!border-accent/60" : ""}`}>
+                {r.extra && !state.list[i - 1]?.extra && <p className="eyebrow mb-3">More plays for this part</p>}
                 <div className="flex flex-wrap items-center gap-2">
                   {r.start && <span className="chip !border-accent !text-accent">Start here</span>}
                   <span className="chip">about {p.mins} min</span>

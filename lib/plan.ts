@@ -30,6 +30,7 @@ import {
   type Suggestion,
 } from "./board";
 import { RULES, findDrive, lessonsOf, readSaved, type Lesson, type Profile } from "./course";
+import { EXTRAS } from "./plays";
 import { OFFER, SITE, findTrade, type Trade } from "./site";
 
 // COACHED: a person reviews each move. SOLO: the platform only (the kit);
@@ -224,6 +225,7 @@ export type Play = Suggestion & {
   waits: string[]; // …or the names of what has to be there first
   start: boolean; // the one we'd start with
   mine: boolean; // on their list
+  extra: boolean; // one of the extra plays, not a piece on the board
 };
 
 export function planState<T extends TaskRow, I>(
@@ -265,12 +267,25 @@ export function planState<T extends TaskRow, I>(
   const lessons = stage && stage !== "LAUNCH" ? lessonsOf(stage) : [];
   const offered = current ? [] : staged(plan, placed, built.length);
   const inStage = stage && stage !== "LAUNCH" ? offered.filter((s) => s.piece.part === stage || (plan.door === "starting" && stage === "MEETINGS" && s.piece.key === "yes")) : offered;
-  const rows = (inStage.length ? inStage : offered).map((s) => {
+  // the extra plays: this part's during the course, the starred ones for the
+  // push, and whatever is left once the six weeks are done
+  const more: Suggestion[] = current
+    ? []
+    : EXTRAS.filter((p) => !placed.has(p.key) && (stage === "LAUNCH" ? plan.picks.includes(p.key) : stage ? p.part === stage : true)).map((piece) => ({ piece, because: piece.why[0] }));
+  const rows = [...(inStage.length ? inStage : offered), ...more].map((s) => {
     const waits = needsOf(s.piece.key, plan.door).filter((n) => !placed.has(n));
-    return { ...s, ready: waits.length === 0, waits: waits.map((n) => findPiece(n)?.name ?? n), start: false, mine: plan.picks.includes(s.piece.key) };
+    return {
+      ...s,
+      ready: waits.length === 0,
+      waits: waits.map((n) => findPiece(n)?.name ?? n),
+      start: false,
+      mine: plan.picks.includes(s.piece.key),
+      extra: !ALL_KEYS.includes(s.piece.key),
+    };
   });
-  // someone who needs one win first starts with the quickest thing that can be done now
-  const can = rows.filter((r) => r.ready);
+  // the board's own pieces lead; someone who needs one win first starts with
+  // the quickest of them that can be done now
+  const can = rows.filter((r) => r.ready && !r.extra);
   const quick = findDrive(plan.drive)?.quick ? [...can].sort((a, b) => a.piece.mins - b.piece.mins)[0] : undefined;
   const first = quick ?? can[0] ?? rows[0];
   const list: Play[] = rows.map((r) => ({ ...r, start: r === first }));

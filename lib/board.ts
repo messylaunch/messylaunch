@@ -18,6 +18,7 @@
 //   • No invented proof and no promised income. We promise the piece, built
 //     and looked at. Nothing else.
 
+import { EXTRAS } from "./plays";
 import { fearBand, findTrade, type Move, type Trade } from "./site";
 
 export type Part = "WORK" | "MONEY" | "MEETINGS" | "AWARENESS";
@@ -584,8 +585,9 @@ export const LAUNCH: Piece = PIECES.find((p) => p.key === "launch")!;
 
 export const ALL_KEYS = PIECES.map((p) => p.key);
 
+// A board piece, or one of the extra plays (lib/plays.ts): anything a week can be spent on.
 export function findPiece(key: string | null | undefined): Piece | undefined {
-  return PIECES.find((p) => p.key === key);
+  return PIECES.find((p) => p.key === key) ?? EXTRAS.find((p) => p.key === key);
 }
 
 // How many of each part's four pieces are in a set of piece keys.
