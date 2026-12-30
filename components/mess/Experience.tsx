@@ -26,7 +26,7 @@ import Link from "next/link";
 import { BusinessPage } from "@/components/page/BusinessPage";
 import { findPiece, type Door, type Part } from "@/lib/board";
 import { DEMO, DEMO_PART, DRIVES, DRIVE_ASK, LINE_MAX, ROAD, STAKES, cleanLine, draftLine, findDrive, readSaved, type Answer, type Profile } from "@/lib/course";
-import { Building, DigTicket, Door as DoorArt } from "./DigArt";
+import { Building, DigTicket, Door as DoorArt, PlanPeek } from "./DigArt";
 import { DIG_ASK, DIG_COPY, SOURCES, STALLS, TRIED, buildActionPlan, readDig } from "@/lib/action-plan";
 import type { Caller, KitOffer } from "@/lib/settings";
 import { SITE, findFirstNote, findNote, findTrade, getMove, type Note, type Trade } from "@/lib/site";
@@ -140,6 +140,7 @@ export function Experience({
   // the dig: where customers come from, where it stalls, what they tried
   const [dig, setDig] = useState<{ source?: string; stall?: string; tried?: string }>({});
   const [digQ, setDigQ] = useState(0);
+  const [peek, setPeek] = useState<string | null>(null); // the note being pointed at, written onto the first screen's sheet
   const [building, setBuilding] = useState(false); // the plan being written, just before it shows
   const [prefer, setPrefer] = useState<"call" | "text">("text");
   const [time, setTime] = useState("");
@@ -707,6 +708,7 @@ export function Experience({
       {nav}
 
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-10 pt-3 sm:px-8 lg:justify-center lg:pb-16 lg:pt-6">
+        {step === "pile" && <PlanPeek said={peek} copy={SITE.hero.peek} className="peek-float hidden xl:block" />}
         <div className={`mess-read w-full max-w-[40rem] ${step === "page" ? "xl:max-w-[51rem]" : ""}`}>
           {step === "pile" && (
             <div key="pile" className="mess-panel">
@@ -735,7 +737,7 @@ export function Experience({
                   <span className="animate-nudge text-accent" aria-hidden>
                     ↓
                   </span>
-                  {starter ? SITE.first.hint : SITE.hero.hint}
+                  {SITE.hero.promise}
                 </p>
               </div>
               {/* a page they started on an earlier visit */}
@@ -756,6 +758,10 @@ export function Experience({
                           className="scrap"
                           style={{ "--r": `${DIG_TILT[i % DIG_TILT.length]}deg`, "--i": i, "--d": DEPTH[i % DEPTH.length] } as React.CSSProperties}
                           onClick={(e) => pickFirst(n, e.currentTarget)}
+                          onPointerEnter={() => setPeek(n.text)}
+                          onPointerLeave={() => setPeek(null)}
+                          onFocus={() => setPeek(n.text)}
+                          onBlur={() => setPeek(null)}
                         >
                           {n.text}
                         </button>
@@ -768,6 +774,10 @@ export function Experience({
                           className="scrap"
                           style={{ "--r": `${TILT[i % TILT.length]}deg`, "--i": i, "--d": DEPTH[i % DEPTH.length] } as React.CSSProperties}
                           onClick={(e) => pick(n, e.currentTarget)}
+                          onPointerEnter={() => setPeek(n.text)}
+                          onPointerLeave={() => setPeek(null)}
+                          onFocus={() => setPeek(n.text)}
+                          onBlur={() => setPeek(null)}
                         >
                           {n.text}
                         </button>
@@ -783,6 +793,8 @@ export function Experience({
                   </button>
                 </li>
               </ul>
+              {/* what they leave with (beside the pile on a wide screen: see below) */}
+              <PlanPeek said={peek} copy={SITE.hero.peek} className="mt-7 xl:hidden" />
               <div className="mess-shade mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-ink/20 pt-4">
                 <p className="text-[0.95rem] leading-snug text-ink/80">{starter ? SITE.first.what : SITE.hero.what}</p>
                 <a href="#how" className={`whitespace-nowrap text-[0.95rem] ${quiet}`}>

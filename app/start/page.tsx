@@ -7,7 +7,7 @@ import { CALL, SITE, cleanTag } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: `${CALL.free ? "Free " : ""}${CALL.minutes}-minute call · ${SITE.name}`,
-  description: SITE.close.line,
+  description: SITE.call.sub,
 };
 
 // The straight-to-the-call door: same stage, opened on the form.

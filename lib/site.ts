@@ -95,6 +95,19 @@ export const SITE = {
     lead: "You're great at the work.",
     question: { before: "What's still a ", mark: "mess", after: "?" },
     hint: "Tap the one that sounds like you.",
+    // the promise, on the first screen: what a tap gets them
+    promise: "Tap one. In about two minutes you get a small action plan. Free.",
+    // a look at what they leave with, drawn on the first screen. Pointing at a
+    // note writes it onto the sheet.
+    peek: {
+      label: "What you leave with",
+      tag: "Free · about 2 minutes · no call",
+      title: "Your small action plan",
+      said: "You said",
+      stuck: "Where it's really stuck",
+      moves: ["Move 1", "Move 2", "Move 3"],
+      foot: "Three small moves, with the exact words to say. Built from your answers.",
+    },
     skip: "Something else?",
     skipCta: "Tell us in your words",
     // one line for the person who wants to know what this is before they tap
@@ -781,8 +794,8 @@ export const SITE = {
     },
     solo: {
       name: OFFER.solo.name,
-      line: "The same board and the same moves, without the calls. You check your own work against the list a coach uses.",
-      points: ["Your business on one page", "One move at a time, written for your kind of work", "Quick help when you're stuck"],
+      line: "The same board and the same moves, without the calls. You check your own work against the list a coach uses. Then a person reads it.",
+      points: ["Your business on one page", "One move at a time, written for your kind of work", "A person reads what you turn in"],
       cta: "See the plan",
       closed: "Not open yet",
     },
@@ -917,8 +930,23 @@ export const SITE = {
 
   close: {
     title: "Bring the mess.",
-    line: `${CALL.free ? "Free. " : ""}${CALL.minutes} minutes. You leave with your next two moves.`,
-    cta: "Plan my next two moves",
+    line: "Free. About two minutes. You leave with three small moves and the exact words to say.",
+    cta: "Get my action plan",
+    or: "Rather talk to a person?",
+    orCta: `${CALL.free ? "Free call" : "Book a call"}`,
+  },
+
+  // Why this exists, in the owner's own words (tightened from what he said).
+  // His name and photo show beside it once they're set in Settings.
+  why: {
+    eyebrow: "Why this exists",
+    title: "I wanted to be the person standing next to you.",
+    lines: [
+      "Not the boss. The one beside the owner who says: do this next.",
+      "I can't stand in every shop. So I put what I'd say, in the order I'd say it, somewhere you can keep it.",
+    ],
+    last: "Now it's in your pocket.",
+    notFor: "It isn't for you if you want money without doing the work, or you don't have a skill yet.",
   },
 
   footer: {

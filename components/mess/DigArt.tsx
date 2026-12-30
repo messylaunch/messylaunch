@@ -88,3 +88,42 @@ export function Building({ title, first, lines }: { title: string; first: string
     </div>
   );
 }
+
+// On the first screen: a look at what they leave with. The top line is blank
+// until they point at a note, then it's written in.
+export function PlanPeek({
+  said,
+  copy,
+  className = "",
+}: {
+  said: string | null;
+  copy: { label: string; tag: string; title: string; said: string; stuck: string; moves: string[]; foot: string };
+  className?: string;
+}) {
+  return (
+    <aside className={`sheet peek ${className}`} aria-label={copy.label}>
+      <p className="sheet-tag">{copy.tag}</p>
+      <p className="mt-1 font-display text-[1.65rem] font-extrabold leading-[1.02] tracking-tight">{copy.title}</p>
+      <p className="mt-3">
+        <span className="dig-ticket-label">{copy.said}</span>
+        <span key={said ?? "blank"} className="sheet-hand peek-line" data-on={said ? "" : undefined}>
+          {said ?? "\u00a0"}
+        </span>
+      </p>
+      <p className="mt-2.5">
+        <span className="dig-ticket-label">{copy.stuck}</span>
+        <span className="peek-bar peek-wide" aria-hidden />
+      </p>
+      <ol className="peek-moves" aria-hidden>
+        {copy.moves.map((m, i) => (
+          <li key={m}>
+            <b>{i + 1}</b>
+            <span className="peek-bar" style={{ ["--w" as string]: `${[78, 62, 70][i % 3]}%` }} />
+            <span className="peek-lock">🔒</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-[0.86rem] leading-snug opacity-75">{copy.foot}</p>
+    </aside>
+  );
+}

@@ -501,7 +501,7 @@ export const ROAD = {
   title: "Two ways the next four months go.",
   same: "If nothing changes",
   ahead: "One move at a time",
-  steps: ["Your business on one page. About five minutes.", "Four steps, one small move at a time. Your pace.", "It ends with a two-week launch you can count."],
+  steps: ["Three questions. A small action plan, free.", "Then four steps, one small move at a time. Your pace.", "A person reads what you make. It ends with a launch."],
   fine: "That's the plan. What it earns is up to your market, and we won't pretend otherwise.",
   // before we know why they're here
   anyone: {

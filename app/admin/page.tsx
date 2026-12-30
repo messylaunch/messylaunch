@@ -7,6 +7,8 @@ import { LOOK_MARK, planState, readPlan, weekLabel, weekOf } from "@/lib/plan";
 import { findPiece } from "@/lib/board";
 import { lookNote } from "@/lib/actions";
 import { SampleCard } from "@/components/admin/SampleCard";
+import { OpenCard } from "@/components/admin/OpenCard";
+import { getSettings } from "@/lib/settings";
 import { isSample } from "@/lib/sample";
 
 export const dynamic = "force-dynamic";
@@ -88,6 +90,7 @@ export default async function AdminDashboard() {
     .sort((a, b) => b.t.updatedAt.getTime() - a.t.updatedAt.getTime())
     .slice(0, 8);
 
+  const settings = await getSettings();
   const anyReal = planProjects.some((p) => !isSample(p.business.client.user.email));
 
   return (
@@ -96,6 +99,9 @@ export default async function AdminDashboard() {
         <h1 className="font-display text-3xl font-black text-ink">Mission Control 🎛️</h1>
         <p className="mt-1 text-sub">Everything that needs your attention, across every project.</p>
       </div>
+
+      {/* can someone buy today? */}
+      <OpenCard settings={settings} />
 
       {/* nobody real on a plan yet: lead with "see what a member sees" */}
       {!anyReal && <SampleCard first />}

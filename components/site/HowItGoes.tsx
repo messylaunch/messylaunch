@@ -92,3 +92,28 @@ export function ExampleFold({ children }: { children: React.ReactNode }) {
     </details>
   );
 }
+
+// Why this exists: the owner's own words, with his face and name once they're
+// set in Settings. No name set, no signature.
+export function Why({ name, photoUrl }: { name: string; photoUrl: string }) {
+  const w = SITE.why;
+  const face = !!photoUrl && !!name;
+  return (
+    <div className="why" data-face={face ? "" : undefined}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {face && <img src={photoUrl} alt={name} className="why-face" />}
+      <div>
+        <p className="eyebrow">{w.eyebrow}</p>
+        <h2 className="mt-3 max-w-3xl font-display text-[clamp(1.9rem,6.6vw,3.2rem)] font-extrabold leading-[1.03] tracking-tight text-ink">{w.title}</h2>
+        {w.lines.map((l) => (
+          <p key={l} className="mt-3 max-w-2xl text-[1.08rem] leading-relaxed text-sub">
+            {l}
+          </p>
+        ))}
+        <p className="mt-3 font-display text-[1.35rem] font-extrabold text-ink">{w.last}</p>
+        {name && <p className="mt-3 font-mono text-xs uppercase tracking-[0.18em] text-faint">{name} · {SITE.name}</p>}
+        <p className="mt-5 max-w-2xl border-l-2 border-line pl-3 text-[0.95rem] leading-relaxed text-faint">{w.notFor}</p>
+      </div>
+    </div>
+  );
+}

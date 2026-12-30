@@ -59,6 +59,11 @@ export default async function PortalProject({
 
         <PlanView projectId={project.id} state={plan} coach={coach} clientId={clientId} first={first} />
 
+        {/* A first week is three things: the move, their line, done for today.
+            Until one piece is in place the other tools wait behind one line. */}
+        {(() => {
+          const tools = (
+            <>
         {/* everything they've made, in one place */}
         {!plan.needsIntake && (
           <Link href={`/portal/${clientId}/projects/${slug}/work`} className="card card-hover flex flex-wrap items-center gap-x-4 gap-y-2 p-5">
@@ -99,6 +104,25 @@ export default async function PortalProject({
         )}
 
         {canConnect && <ConnectCard clientId={clientId} has={!!member.connectorHash} since={member.connectorAt ? fmtDate(member.connectorAt) : null} address={connectorAddress()} />}
+            </>
+          );
+          // `had` is what they ticked as already in place: it isn't a win made here
+          return plan.count - plan.had === 0 && !coach && !plan.needsIntake ? (
+            <details className="group rounded-2xl border border-dashed border-line px-5 py-4">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-sub hover:text-ink [&::-webkit-details-marker]:hidden">
+                <span>
+                  More tools <span className="font-normal text-faint">· they&apos;ll make more sense after your first win</span>
+                </span>
+                <span className="text-accent transition group-open:rotate-45" aria-hidden>
+                  +
+                </span>
+              </summary>
+              <div className="mt-5 space-y-6">{tools}</div>
+            </details>
+          ) : (
+            tools
+          );
+        })()}
 
         {extraTasks.length > 0 && (
           <section>
@@ -125,7 +149,7 @@ export default async function PortalProject({
           </section>
         ) : (
           <p className="text-sm text-faint">
-            On your own means no coach reviews. Want a person to look at your work each week?{" "}
+            On your own, you check your work against the list, and a person reads what you turn in. Want someone working through it with you each week?{" "}
             <Link href="/start" className="font-semibold text-sub underline decoration-accent decoration-2 underline-offset-4 hover:text-ink">
               Talk to us about coaching
             </Link>

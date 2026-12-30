@@ -360,15 +360,47 @@ export function buildActionPlan(dig: Dig): ActionPlan | null {
 
 // The template, block by block: what's on the plan, in order, and where each
 // block's words come from.
+// What a visitor can add on their plan page: the day they'll do move one, and
+// their answer to the one question. The answer is the second place a visitor's
+// own words are kept (the first is the blank scrap), so it is short, only
+// reachable with their plan's key, and always re-read through readFollow.
+export const WHEN_DAYS = [
+  { key: "mon", label: "Mon", long: "Monday" },
+  { key: "tue", label: "Tue", long: "Tuesday" },
+  { key: "wed", label: "Wed", long: "Wednesday" },
+  { key: "thu", label: "Thu", long: "Thursday" },
+  { key: "fri", label: "Fri", long: "Friday" },
+  { key: "sat", label: "Sat", long: "Saturday" },
+  { key: "sun", label: "Sun", long: "Sunday" },
+] as const;
+export const REPLY_LEN = 300;
+export const dayLong = (key: string | null) => WHEN_DAYS.find((d) => d.key === key)?.long ?? "";
+export const cleanReply = (v: unknown) =>
+  (typeof v === "string" ? v : "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, REPLY_LEN);
+
+export function readFollow(raw: unknown): { when: string | null; reply: string | null } {
+  const a = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+  const w = (a.when && typeof a.when === "object" ? a.when : {}) as Record<string, unknown>;
+  const r = (a.reply && typeof a.reply === "object" ? a.reply : {}) as Record<string, unknown>;
+  return {
+    when: WHEN_DAYS.some((d) => d.key === w.day) ? (w.day as string) : null,
+    reply: cleanReply(r.t) || null,
+  };
+}
+
 export const TEMPLATE: { block: string; what: string; from: string; why: string }[] = [
   { block: "1. What we heard", what: "Five lines said back to them: their work, the note they tapped, where customers come from, where it gets stuck, what they tried.", from: "Their taps, rebuilt from keys.", why: "Feeling understood comes before trusting advice. It also proves the plan is theirs, not a template." },
   { block: "2. Where it's really stuck", what: "A headline and three sentences, one level under “that's a money problem”.", from: "STUCK, by problem × where it stalls, filled from their kind of work.", why: "A label is free everywhere. A cause they recognize is not." },
-  { block: "3. Your three doors", what: "The three places customers come from, the one they lean on marked, the two they don't.", from: "Question 1.", why: "This is the gap most owners can't see: they run on one door and call it marketing." },
-  { block: "4. The one-minute lesson", what: "One idea, one example from their work.", from: "SITE.taste.lesson (the same lesson as step one of the course).", why: "The free taste is step one of the real thing, not a teaser." },
-  { block: "5. Three small moves", what: "Each with how to do it, the exact words to say, and about how long it takes.", from: "Move 1: their stall (STUCK). Move 2: strengthen what they already have (SECOND, by problem). Move 3: a second door (by question 1).", why: "Small and specific gets done. The exact words remove the hardest part: starting." },
-  { block: "6. When will you do it?", what: "“On ___ at ___, I'll ___.”", from: "Fixed line.", why: "Deciding when and where makes follow-through much more likely (Gollwitzer & Sheeran, 2006)." },
+  { block: "3. Three small moves", what: "Each with how to do it, the exact words to say, and about how long it takes.", from: "Move 1: their stall (STUCK). Move 2: strengthen what they already have (SECOND, by problem). Move 3: a second door (by question 1).", why: "Small and specific gets done. The exact words remove the hardest part: starting." },
+  { block: "4. When will you do it?", what: "“On ___ at ___, I'll ___.” Then seven day buttons: the one they tap is saved and shown on their lead.", from: "Fixed line.", why: "Deciding when and where makes follow-through much more likely (Gollwitzer & Sheeran, 2006)." },
+  { block: "5. Your three doors", what: "The three places customers come from, the one they lean on marked, the two they don't.", from: "Question 1.", why: "This is the gap most owners can't see: they run on one door and call it marketing." },
+  { block: "6. The one-minute lesson", what: "One idea, one example from their work.", from: "SITE.taste.lesson (the same lesson as step one of the course).", why: "The free taste is step one of the real thing, not a teaser." },
   { block: "7. What you already tried", what: "Why it usually doesn't stick. Left out when they tried nothing.", from: "TRIED, by question 3.", why: "Shows we listened, and stops us handing back what already failed." },
-  { block: "8. One question back", what: "One pointed question about their situation. They answer by replying.", from: "QUESTION, by problem.", why: "A reply starts a conversation. That's the honest reason to get on a call." },
+  { block: "8. One question back", what: "One pointed question about their situation. They answer right on the page, and the owner is told.", from: "QUESTION, by problem.", why: "A reply starts a conversation. That's the honest reason to get on a call." },
   { block: "9. How Messy Launch works", what: "The four things, where they are, and the two ways to keep going.", from: "SITE.frame and owner settings (price only if set).", why: "The framework makes sense once they've seen it applied to them. Not before." },
 ];
 

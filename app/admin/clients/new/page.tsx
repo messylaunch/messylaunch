@@ -91,7 +91,7 @@ export default async function NewClient({
               The four-step plan, {OFFER.coach.name.toLowerCase()} (you review each move)
             </option>
             <option value="SOLO">
-              The four-step plan, {OFFER.solo.name.toLowerCase()} (platform only, no reviews)
+              The four-step plan, {OFFER.solo.name.toLowerCase()} (they check their own work; you read it and say one thing)
             </option>
             <option value="NONE">Nothing yet</option>
           </select>

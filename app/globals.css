@@ -1172,3 +1172,68 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   .door, .door-leaf, .dig-scrap { transition: none; }
   .build-bar { transform: none; }
 }
+
+/* ── The first screen: what you leave with ──────────────────────────────── */
+.peek { max-width: 23rem; transform: rotate(1.4deg); }
+.peek-line {
+  display: block;
+  min-height: 1.9rem;
+  font-size: 1.4rem;
+  line-height: 1.1;
+  border-bottom: 1.5px solid color-mix(in oklab, var(--scrap-ink) 20%, transparent);
+  animation: now-pulse 1.6s ease-in-out infinite;
+}
+.peek-line[data-on] { border-bottom-color: var(--accent); animation: write-in 0.45s ease-out; }
+.peek-bar {
+  display: block;
+  height: 0.62rem;
+  border-radius: 0.4rem;
+  width: var(--w, 100%);
+  background: color-mix(in oklab, var(--scrap-ink) 13%, transparent);
+}
+.peek-wide { margin-top: 0.35rem; width: 88%; }
+.peek-moves { margin-top: 0.8rem; list-style: none; }
+.peek-moves li { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.5rem; }
+.peek-moves b { width: 0.9rem; font-family: var(--font-bricolage); font-size: 1.25rem; font-weight: 800; line-height: 1; color: var(--accent); }
+.peek-moves li > .peek-bar { flex: 0 1 var(--w, 70%); }
+.peek-lock { font-size: 0.8rem; opacity: 0.7; }
+/* beside the pile on a wide screen */
+.peek-float { position: absolute; right: 2rem; top: 50%; width: 22rem; transform: translateY(-50%) rotate(2.2deg); animation: peek-bob 7s ease-in-out infinite; }
+@keyframes peek-bob { 50% { transform: translateY(calc(-50% - 9px)) rotate(1.2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .peek-line, .peek-line[data-on], .peek-float { animation: none !important; }
+}
+
+/* why this exists */
+.why { display: grid; gap: 1.25rem; align-items: center; }
+@media (min-width: 768px) { .why[data-face] { grid-template-columns: auto minmax(0, 1fr); gap: 2.25rem; } }
+.why-face { width: 6.5rem; height: 6.5rem; border-radius: 9999px; object-fit: cover; border: 3px solid var(--accent); }
+
+/* the plan page: pick a day, answer the question */
+.day {
+  min-width: 3.2rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 9999px;
+  border: 1.5px solid color-mix(in oklab, var(--ink) 28%, transparent);
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.6, 1), background-color 0.2s ease, border-color 0.2s ease;
+}
+.day:hover, .day:focus-visible { transform: translateY(-2px); border-color: var(--accent); outline: none; }
+.day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.sheet-input {
+  display: block;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  font: inherit;
+  color: var(--scrap-ink);
+  background: color-mix(in oklab, var(--scrap-ink) 5%, transparent);
+  border: 1.5px solid color-mix(in oklab, var(--scrap-ink) 26%, transparent);
+  border-radius: 10px 4px 12px 5px / 5px 12px 4px 10px;
+}
+.sheet-input::placeholder { color: color-mix(in oklab, var(--scrap-ink) 50%, transparent); }
+.sheet-input:focus-visible { outline: none; border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .day { transition: none; } }

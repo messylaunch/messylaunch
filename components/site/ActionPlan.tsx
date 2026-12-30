@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { SOURCES, type ActionPlan, type SourceKey } from "@/lib/action-plan";
+import { REPLY_LEN, SOURCES, WHEN_DAYS, dayLong, type ActionPlan, type SourceKey } from "@/lib/action-plan";
+import { planReply, planWhen } from "@/lib/plan-actions";
 import type { KitOffer } from "@/lib/settings";
 import { SITE } from "@/lib/site";
 
@@ -8,7 +9,11 @@ const DOORS: SourceKey[] = ["know", "person", "online"];
 // The small action plan, drawn. The same component is what a visitor gets at
 // /plan/… and what the owner previews in Mission Control → The script, so
 // there is one place the words can differ: lib/action-plan.ts.
-export function ActionPlanView({ plan, first, kit, coachPrice, preview = false }: { plan: ActionPlan; first: string; kit?: KitOffer; coachPrice?: string; preview?: boolean }) {
+// `mine` is set on the visitor's own page: their plan key, the day they picked
+// and what they answered. Without it (the owner's preview) nothing can be sent.
+type Mine = { planKey: string; when: string | null; reply: string | null };
+
+export function ActionPlanView({ plan, first, kit, coachPrice, preview = false, mine }: { plan: ActionPlan; first: string; kit?: KitOffer; coachPrice?: string; preview?: boolean; mine?: Mine }) {
   const Title = preview ? "h2" : "h1"; // one h1 a page: in Mission Control the page has its own
   const selling = !!kit && kit.open && !!kit.price && kit.payUrl.startsWith("https://");
   return (
@@ -53,6 +58,46 @@ export function ActionPlanView({ plan, first, kit, coachPrice, preview = false }
         </ul>
       </section>
 
+      <section>
+        <h2 className="font-display text-[clamp(1.6rem,6vw,2.2rem)] font-extrabold tracking-tight text-ink">Three small moves</h2>
+        <ol className="mt-4 space-y-4">
+          {plan.steps.map((s, i) => (
+            <li key={s.title} className="move-card">
+              <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.22em] opacity-70">
+                Move {i + 1} · about {s.mins} minutes
+              </p>
+              <p className="mt-2 font-display text-[clamp(1.4rem,5.6vw,1.9rem)] font-extrabold leading-[1.08] tracking-tight">{s.title}</p>
+              <p className="mt-2.5 leading-relaxed">{s.how}</p>
+              {s.say && (
+                <p className="mt-3 border-l-4 border-current/40 pl-3 text-[1.05rem] font-semibold leading-snug">
+                  <span className="block font-mono text-[0.62rem] font-semibold uppercase tracking-[0.2em] opacity-70">The words</span>
+                  {s.say}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+        <div className="mt-4 rounded-xl border border-accent/40 bg-accent/10 p-4">
+          <p className="eyebrow">When will you do move one?</p>
+          <p className="mt-1 leading-relaxed text-ink">{plan.when}</p>
+          {mine && (
+            <form action={planWhen} className="mt-3 flex flex-wrap gap-2">
+              <input type="hidden" name="key" value={mine.planKey} />
+              {WHEN_DAYS.map((d) => (
+                <button key={d.key} name="day" value={d.key} aria-pressed={mine.when === d.key} className="day">
+                  {d.label}
+                </button>
+              ))}
+            </form>
+          )}
+          {mine?.when && (
+            <p className="mt-3 font-display text-lg font-extrabold leading-snug text-ink">
+              {dayLong(mine.when)} it is. Set a reminder on your phone right now, before you scroll.
+            </p>
+          )}
+        </div>
+      </section>
+
       <section className="card p-5 sm:p-6">
         <p className="eyebrow">Your three doors</p>
         <h2 className="mt-2 font-display text-2xl font-extrabold leading-tight tracking-tight text-ink">{plan.gap.title}</h2>
@@ -84,31 +129,6 @@ export function ActionPlanView({ plan, first, kit, coachPrice, preview = false }
         </ol>
       </section>
 
-      <section>
-        <h2 className="font-display text-[clamp(1.6rem,6vw,2.2rem)] font-extrabold tracking-tight text-ink">Three small moves</h2>
-        <ol className="mt-4 space-y-4">
-          {plan.steps.map((s, i) => (
-            <li key={s.title} className="move-card">
-              <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.22em] opacity-70">
-                Move {i + 1} · about {s.mins} minutes
-              </p>
-              <p className="mt-2 font-display text-[clamp(1.4rem,5.6vw,1.9rem)] font-extrabold leading-[1.08] tracking-tight">{s.title}</p>
-              <p className="mt-2.5 leading-relaxed">{s.how}</p>
-              {s.say && (
-                <p className="mt-3 border-l-4 border-current/40 pl-3 text-[1.05rem] font-semibold leading-snug">
-                  <span className="block font-mono text-[0.62rem] font-semibold uppercase tracking-[0.2em] opacity-70">The words</span>
-                  {s.say}
-                </p>
-              )}
-            </li>
-          ))}
-        </ol>
-        <p className="mt-4 rounded-xl border border-accent/40 bg-accent/10 p-4 leading-relaxed text-ink">
-          <span className="eyebrow block">When will you do it?</span>
-          {plan.when}
-        </p>
-      </section>
-
       {plan.triedNote && (
         <section className="card p-5 sm:p-6">
           <p className="eyebrow">About what you already tried</p>
@@ -119,7 +139,21 @@ export function ActionPlanView({ plan, first, kit, coachPrice, preview = false }
       <section className="sheet" style={{ transform: "rotate(-0.4deg)" }}>
         <p className="sheet-tag">One question back</p>
         <p className="sheet-hand mt-2 text-[1.7rem] leading-tight">{plan.question}</p>
-        <p className="mt-3 text-sm opacity-80">Answer by replying to the message this came in. A person reads it. Your answer decides what move four is.</p>
+        {mine?.reply ? (
+          <>
+            <p className="sheet-q mt-3 whitespace-pre-line break-words">{mine.reply}</p>
+            <p className="mt-2 text-sm opacity-80">Sent. A person reads this, and your answer decides what move four is.</p>
+          </>
+        ) : mine ? (
+          <form action={planReply} className="mt-3">
+            <input type="hidden" name="key" value={mine.planKey} />
+            <textarea name="reply" required rows={3} maxLength={REPLY_LEN} className="sheet-input" placeholder="One or two lines is plenty." aria-label="Your answer" />
+            <button className="btn btn-primary mt-2 text-sm">Send my answer</button>
+            <p className="mt-2 text-sm opacity-80">A person reads it. Your answer decides what move four is.</p>
+          </form>
+        ) : (
+          <p className="mt-3 text-sm opacity-80">They answer right here on the page. You&apos;re told, and it shows on their lead.</p>
+        )}
       </section>
 
       <section className="card p-5 sm:p-6">

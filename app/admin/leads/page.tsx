@@ -4,7 +4,7 @@ import { setLeadStatus } from "@/lib/actions";
 import { ALL_KEYS, tradeOrOther } from "@/lib/board";
 import { LESSONS, findDrive, readSaved } from "@/lib/course";
 import { dayStamp, fmtDate } from "@/lib/meta";
-import { buildActionPlan, readDig } from "@/lib/action-plan";
+import { buildActionPlan, dayLong, readDig, readFollow } from "@/lib/action-plan";
 import { appBaseUrl } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { CALL, PROBLEM_LABEL } from "@/lib/site";
@@ -176,7 +176,12 @@ export default async function LeadsPage() {
           const theirDig = readDig(raw.dig);
           const theirPlan = theirDig && typeof raw.planKey === "string" ? buildActionPlan(theirDig) : null;
           const planLink = theirPlan ? `${base}/plan/${lead.id}.${raw.planKey}` : "";
-          const planText = theirPlan ? `Hi ${firstName}, it's ${me || "me"} from Messy Launch. Here's the plan we built from what you told us: ${planLink} One question back: ${theirPlan.question}` : "";
+          const follow = readFollow(raw);
+          const planText = !theirPlan
+            ? ""
+            : follow.when
+              ? `Hi ${firstName}, it's ${me || "me"} from Messy Launch. You picked ${dayLong(follow.when)} for move one (“${theirPlan.steps[0].title}”). How did it go?`
+              : `Hi ${firstName}, it's ${me || "me"} from Messy Launch. Here's the plan we built from what you told us: ${planLink} One question back: ${theirPlan.question}`;
           const smsTo = (lead.phone ?? "").replace(/[^\d+]/g, "");
           return (
             <div key={lead.id} className={`card p-5 ${lead.kind === "PAID" && lead.status === "NEW" ? "!border-ok/60" : ""}`}>
@@ -257,6 +262,17 @@ export default async function LeadsPage() {
                     <a href={`sms:${smsTo}?&body=${encodeURIComponent(planText || followText)}`} className="mt-2 inline-block text-xs font-semibold text-accent underline underline-offset-4">
                       Open it in your messages →
                     </a>
+                  )}
+                  {follow.when && (
+                    <p className="mt-3 text-sm text-ink">
+                      <span className="chip border-accent/40 bg-accent/10 text-accent">📅 Doing move one on {dayLong(follow.when)}</span>
+                    </p>
+                  )}
+                  {follow.reply && (
+                    <p className="mt-3 rounded-xl border border-ok/40 bg-ok/10 px-3 py-2 text-sm leading-relaxed text-ink">
+                      <span className="block text-xs font-semibold uppercase tracking-wider text-ok">They answered your question</span>
+                      {follow.reply}
+                    </p>
                   )}
                   {theirPlan && (
                     <p className="mt-3 text-sm text-sub">
