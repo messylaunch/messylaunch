@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "node:crypto";
 import { alertOwner } from "@/lib/alert";
+import { buildActionPlan, readDig, DIG_COPY } from "@/lib/action-plan";
+import { appBaseUrl } from "@/lib/auth";
+import { sendPlanEmail } from "@/lib/mail";
 import { ALL_KEYS, PART_NAME, findPiece, tradeOrOther } from "@/lib/board";
 import { DEMO, findDrive, readSaved } from "@/lib/course";
 import { db } from "@/lib/db";
@@ -44,13 +48,19 @@ export async function POST(req: NextRequest) {
   const paid = data.paid === true;
   // "kit": text me when the plan opens · "save": keep my page, I'm not buying yet
   const saving = data.want === "save";
-  const kind = paid ? "PAID" : data.want === "kit" || saving ? "LIST" : "CALL";
+  // "plan": send me my small action plan (lib/action-plan.ts). Needs an email.
+  const dig = data.want === "plan" ? readDig(data.dig) : null;
+  const actionPlan = dig && buildActionPlan(dig);
+  const kind = paid ? "PAID" : actionPlan ? "PLAN" : data.want === "kit" || saving ? "LIST" : "CALL";
   const tag = cleanTag(data.tag);
 
   if (!name) return NextResponse.json({ error: SITE.call.errors.name }, { status: 400 });
   const digits = phone.replace(/\D/g, "").length;
   const emailOk = /^\S+@\S+\.\S+$/.test(email);
   if (digits < 7 && !emailOk) return NextResponse.json({ error: SITE.call.errors.phone }, { status: 400 });
+
+  if (data.want === "plan" && !actionPlan) return NextResponse.json({ error: DIG_COPY.errors.down }, { status: 400 });
+  if (actionPlan && !emailOk) return NextResponse.json({ error: DIG_COPY.errors.email }, { status: 400 });
 
   const trade = findTrade(str(data.trade, 16));
   // someone who paid needs a login: that takes an email and a kind of work
@@ -79,8 +89,11 @@ export async function POST(req: NextRequest) {
   const lines = Object.keys(saved.profile).length;
   const drive = findDrive(saved.drive);
 
+  const planKey = actionPlan ? randomBytes(12).toString("hex") : "";
   const reach = paid
     ? "Paid for the plan. Needs a login"
+    : actionPlan
+      ? "Asked for their small action plan. Send the question back"
     : saving
       ? "Saved their page. Text them their line and the next step"
       : kind === "LIST"
@@ -113,12 +126,12 @@ export async function POST(req: NextRequest) {
         description,
         stage: starting ? "STARTING" : "ESTABLISHED",
         messy: problem,
-        goal: moveTitle,
+        goal: actionPlan ? actionPlan.steps[0].title : moveTitle,
         kind,
         trade: trade?.key ?? null,
         have: have.length ? have.join(",") : null,
         tag: tag || null,
-        ...(lines > 0 || saved.drive ? { answers: saved } : {}),
+        ...(actionPlan && dig ? { answers: { ...saved, dig, planKey } } : lines > 0 || saved.drive ? { answers: saved } : {}),
       },
     });
   } catch (e) {
@@ -127,7 +140,7 @@ export async function POST(req: NextRequest) {
   }
 
   await alertOwner({
-    title: paid ? `💸 ${lead.name} says they paid for the plan` : kind === "LIST" ? `📝 On the list: ${lead.name}` : `📞 Call request: ${lead.name}`,
+    title: actionPlan ? `🧭 ${lead.name} asked for their action plan` : paid ? `💸 ${lead.name} says they paid for the plan` : kind === "LIST" ? `📝 On the list: ${lead.name}` : `📞 Call request: ${lead.name}`,
     body: [
       paid ? "Check your payment account, then make them a client" : "",
       problem && `${PROBLEM_LABEL[problem] ?? PART_NAME[problem as keyof typeof PART_NAME] ?? problem} problem`,
@@ -166,6 +179,20 @@ export async function POST(req: NextRequest) {
         reach,
       }),
     });
+  }
+
+  if (actionPlan) {
+    const path = `/plan/${lead.id}.${planKey}`;
+    // best-effort: the plan opens on screen either way
+    void sendPlanEmail(email, {
+      first: name.split(" ")[0],
+      stuck: actionPlan.stuck.title,
+      move: actionPlan.steps[0].title,
+      say: actionPlan.steps[0].say,
+      question: actionPlan.question,
+      link: `${appBaseUrl()}${path}`,
+    }).catch(() => false);
+    return NextResponse.json({ ok: true, plan: path });
   }
 
   return NextResponse.json({ ok: true });

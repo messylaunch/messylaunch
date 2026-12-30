@@ -4,6 +4,8 @@ import { setLeadStatus } from "@/lib/actions";
 import { ALL_KEYS, tradeOrOther } from "@/lib/board";
 import { LESSONS, findDrive, readSaved } from "@/lib/course";
 import { dayStamp, fmtDate } from "@/lib/meta";
+import { buildActionPlan, readDig } from "@/lib/action-plan";
+import { appBaseUrl } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { CALL, PROBLEM_LABEL } from "@/lib/site";
 
@@ -43,6 +45,7 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
 const KIND_META: Record<string, { label: string; color: string; hint: string }> = {
   CALL: { label: "Wants a call", color: "bg-accent/15 text-accent border-accent/30", hint: "" },
   LIST: { label: "On the list", color: "bg-info/15 text-info border-info/30", hint: "Text them the day the plan opens." },
+  PLAN: { label: "Asked for their plan", color: "bg-pop/15 text-pop border-pop/30", hint: "They have their small action plan. Send the one question back; their reply is your reason to call." },
   NOW: { label: "Asked to talk now", color: "bg-warn/15 text-warn border-warn/30", hint: "They tried the instant call." },
   PAID: { label: "Says they paid", color: "bg-ok/15 text-ok border-ok/30", hint: "Check your payment account for their name, then make them a client and text them the login link." },
 };
@@ -50,7 +53,9 @@ const KIND_META: Record<string, { label: string; color: string; hint: string }> 
 const STEPS: { key: string; label: string }[] = [
   { key: "land", label: "Landed" },
   { key: "tap", label: "Tapped a note" },
-  { key: "move", label: "Saw a move" },
+  { key: "move", label: "Saw the result" },
+  { key: "dig", label: "Started the questions" },
+  { key: "plan", label: "Plan ready" },
   { key: "page", label: "Started their page" },
   { key: "offer", label: "Finished level one" },
   { key: "board", label: "Used the board" },
@@ -72,6 +77,7 @@ function Fact({ label, children, wide = false }: { label: string; children: Reac
 export default async function LeadsPage() {
   const since = dayStamp(30);
   const me = (await getSettings()).callerName;
+  const base = appBaseUrl();
   const [leads, counts] = await Promise.all([
     db.lead.findMany({ orderBy: { createdAt: "desc" }, take: 200 }),
     db.funnelCount.findMany({ where: { day: { gte: since } } }).catch(() => []),
@@ -165,6 +171,12 @@ export default async function LeadsPage() {
           const firstName = lead.name.split(" ")[0];
           const said = lead.messy ? (PROBLEM_SAID[lead.messy] ?? "") : "";
           const followText = `Hi ${firstName}, it's ${me || "me"} from Messy Launch. You went through the site${lead.businessName ? ` for ${lead.businessName.toLowerCase()}` : ""}${said ? ` and said ${said}` : ""}. Did you get to try the first move? What are you trying to fix first?`;
+          // the small action plan they asked for, rebuilt from their answers
+          const raw = (lead.answers && typeof lead.answers === "object" && !Array.isArray(lead.answers) ? lead.answers : {}) as Record<string, unknown>;
+          const theirDig = readDig(raw.dig);
+          const theirPlan = theirDig && typeof raw.planKey === "string" ? buildActionPlan(theirDig) : null;
+          const planLink = theirPlan ? `${base}/plan/${lead.id}.${raw.planKey}` : "";
+          const planText = theirPlan ? `Hi ${firstName}, it's ${me || "me"} from Messy Launch. Here's the plan we built from what you told us: ${planLink} One question back: ${theirPlan.question}` : "";
           const smsTo = (lead.phone ?? "").replace(/[^\d+]/g, "");
           return (
             <div key={lead.id} className={`card p-5 ${lead.kind === "PAID" && lead.status === "NEW" ? "!border-ok/60" : ""}`}>
@@ -240,11 +252,19 @@ export default async function LeadsPage() {
                 <details className="mt-4 rounded-xl border border-line bg-card2/60 p-3">
                   <summary className="cursor-pointer text-sm font-semibold text-ink">What to say to {lead.name.split(" ")[0]}</summary>
                   <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-faint">A text to send</p>
-                  <p className="mt-1 text-sm leading-relaxed text-ink">{followText}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ink">{planText || followText}</p>
                   {smsTo && (
-                    <a href={`sms:${smsTo}?&body=${encodeURIComponent(followText)}`} className="mt-2 inline-block text-xs font-semibold text-accent underline underline-offset-4">
+                    <a href={`sms:${smsTo}?&body=${encodeURIComponent(planText || followText)}`} className="mt-2 inline-block text-xs font-semibold text-accent underline underline-offset-4">
                       Open it in your messages →
                     </a>
+                  )}
+                  {theirPlan && (
+                    <p className="mt-3 text-sm text-sub">
+                      <span className="font-semibold text-ink">Stuck on:</span> {theirPlan.stuck.title}{" "}
+                      <a href={planLink} className="font-semibold text-accent underline underline-offset-4">
+                        Open their plan →
+                      </a>
+                    </p>
                   )}
                   <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-faint">On the call, start here</p>
                   <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-ink">

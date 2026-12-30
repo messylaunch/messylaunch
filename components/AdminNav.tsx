@@ -9,6 +9,7 @@ const MAIN = [
   { href: "/admin/leads", label: "Call requests", icon: "📞" },
   { href: "/admin/clients", label: "Clients", icon: "👥" },
   { href: "/admin/projects", label: "Plans & projects", icon: "🤝" },
+  { href: "/admin/script", label: "The script", icon: "🧭" },
   { href: "/admin/settings", label: "Settings", icon: "⚙️" },
 ];
 // …and the rooms that are empty until they're used. Tucked under "More" so an

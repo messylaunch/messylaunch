@@ -57,3 +57,35 @@ export async function sendOwnerAlert(to: string[], alert: { title: string; body?
   });
   if (!res.ok) throw new Error(`Resend failed: ${res.status}`);
 }
+
+// The small action plan a visitor asked for (lib/action-plan.ts). The email is
+// short on purpose: their first move and the link, so the plan itself is read
+// on the page. Best-effort: until a sending domain is verified in Resend this
+// only reaches the owner's own address, and the plan still opens on screen.
+export async function sendPlanEmail(to: string, plan: { first: string; stuck: string; move: string; say?: string; question: string; link: string }) {
+  if (!process.env.RESEND_API_KEY) return false;
+  const from = process.env.AUTH_EMAIL_FROM ?? "Messy Launch <onboarding@resend.dev>";
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject: `${plan.first}, your small action plan`,
+      html: `
+        <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#222">
+          <p style="line-height:1.6">Hi ${esc(plan.first)},</p>
+          <p style="line-height:1.6">Here's the plan we built from what you told us. The short version:</p>
+          <p style="line-height:1.6;font-weight:700;font-size:18px;margin:16px 0 4px">${esc(plan.stuck)}</p>
+          <p style="line-height:1.6;margin:0 0 4px"><strong>Your first move:</strong> ${esc(plan.move)}</p>
+          ${plan.say ? `<p style="line-height:1.6;border-left:4px solid #e05500;padding-left:12px;color:#444">${esc(plan.say)}</p>` : ""}
+          <a href="${esc(plan.link)}" style="display:inline-block;margin:16px 0;padding:12px 24px;background:#e05500;color:#fff;
+             text-decoration:none;border-radius:10px;font-weight:600">Open my plan</a>
+          <p style="line-height:1.6">One question back, and you can just reply to this email:</p>
+          <p style="line-height:1.6;font-weight:600">${esc(plan.question)}</p>
+          <p style="color:#999;font-size:13px;line-height:1.6">You asked for this on messylaunch.com. If that wasn't you, ignore it and you won't hear from us again.</p>
+        </div>`,
+    }),
+  }).catch(() => null);
+  return !!res?.ok;
+}

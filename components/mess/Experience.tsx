@@ -26,14 +26,13 @@ import Link from "next/link";
 import { BusinessPage } from "@/components/page/BusinessPage";
 import { findPiece, type Door, type Part } from "@/lib/board";
 import { DEMO, DEMO_PART, DRIVES, DRIVE_ASK, LINE_MAX, ROAD, STAKES, cleanLine, draftLine, findDrive, readSaved, type Answer, type Profile } from "@/lib/course";
-import { Clip } from "@/components/clips/Clip";
-import { CLIPS } from "@/lib/clips";
+import { DIG_ASK, DIG_COPY, SOURCES, STALLS, TRIED, buildActionPlan, readDig } from "@/lib/action-plan";
 import type { Caller, KitOffer } from "@/lib/settings";
 import { SITE, findFirstNote, findNote, findTrade, getMove, type Note, type Trade } from "@/lib/site";
 import { boardTicks, currentTag, engaged, rememberTag, track, type DoorKey } from "@/lib/track";
 import type { FieldApi, FieldMode } from "./field";
 
-type Step = "pile" | "ask" | "trade" | "move" | "taste" | "page" | "offer" | "call" | "sent";
+type Step = "pile" | "ask" | "trade" | "move" | "dig" | "ready" | "page" | "offer" | "call" | "sent";
 type FirstNote = (typeof SITE.first.notes)[number];
 // what the form is for: a call · a text when the plan opens · keeping their page
 type Ask = "call" | "kit" | "save";
@@ -52,12 +51,15 @@ const readStore = () => {
 
 const NO_CALLER: Caller = { name: "", photoUrl: "", phone: "", bookingUrl: "" };
 
+const DIG_KEYS = ["source", "stall", "tried"] as const;
+
 const MODE: Record<Step, FieldMode> = {
   pile: "storm",
   ask: "flow",
   trade: "flow",
   move: "rocket",
-  taste: "rocket",
+  dig: "rocket",
+  ready: "rocket",
   page: "rocket",
   offer: "rocket",
   call: "rocket",
@@ -131,7 +133,9 @@ export function Experience({
   const [profile, setProfile] = useState<Profile>({});
   const [q, setQ] = useState(0); // 0 asks why; 1 to 4 are the lessons of the first part
   const [typed, setTyped] = useState("");
-  const [tasted, setTasted] = useState<"" | "did" | "later">(""); // the small thing after the lesson
+  // the dig: where customers come from, where it stalls, what they tried
+  const [dig, setDig] = useState<{ source?: string; stall?: string; tried?: string }>({});
+  const [digQ, setDigQ] = useState(0);
   const [prefer, setPrefer] = useState<"call" | "text">("text");
   const [time, setTime] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -161,6 +165,21 @@ export function Experience({
   const path: Step[] = starter || note?.answer ? ["trade", "move"] : ["ask", "trade", "move"];
   // the part of the business their note is about
   const part: Part | null = note?.problem ?? firstPiece?.part ?? (first ? "WORK" : null);
+  // the dig, for this door and problem
+  const digPart: Part | null = starter ? (first ? "WORK" : null) : (note?.problem ?? null);
+  const digAsk = DIG_ASK[starter ? "starting" : "running"];
+  const digOptions =
+    DIG_KEYS[digQ] === "source"
+      ? (Object.keys(SOURCES) as (keyof typeof SOURCES)[]).map((k) => ({ key: k as string, label: SOURCES[k].label, sub: SOURCES[k].sub as string | undefined }))
+      : DIG_KEYS[digQ] === "stall"
+        ? (digPart ? STALLS[digPart] : [])
+        : TRIED.map((t) => ({ key: t.key, label: t.label, sub: undefined as string | undefined }));
+  const digKeys = { door: starter ? "starting" : "running", note: (starter ? first?.id : note?.id) ?? "", answer, trade: trade?.key ?? "", ...dig };
+  const actionPlan = useMemo(() => {
+    const d = readDig(digKeys);
+    return d ? buildActionPlan(d) : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [starter, first?.id, note?.id, answer, trade?.key, dig.source, dig.stall, dig.tried]);
   const lesson = q > 0 ? DEMO[q - 1] : null;
   const choices = lesson && trade ? (lesson.choices?.(doorName, trade) ?? []) : [];
   const why = findDrive(drive);
@@ -268,6 +287,8 @@ export function Experience({
   // Each step: move the scene, and move focus to the new heading.
   useEffect(() => {
     if (step === "move") track("move", doorKey);
+    else if (step === "dig") track("dig", doorKey);
+    else if (step === "ready") track("plan", doorKey);
     else if (step === "page") track("page", doorKey);
     else if (step === "offer") track("offer", doorKey);
     else if (step === "call") track("form", doorKey);
@@ -338,6 +359,7 @@ export function Experience({
   }
 
   function pick(n: Note, el: Element) {
+    setDig({});
     burstAt(el);
     track("tap", doorKey);
     engaged();
@@ -348,6 +370,7 @@ export function Experience({
   }
 
   function pickFirst(n: FirstNote, el: Element) {
+    setDig({});
     burstAt(el);
     track("tap", doorKey);
     engaged();
@@ -359,6 +382,7 @@ export function Experience({
 
   // The other reader: nothing picked for the first one carries over.
   function chooseDoor(first: boolean) {
+    setDig({});
     if (first === starter) return;
     setStarter(first);
     setNote(null);
@@ -368,6 +392,7 @@ export function Experience({
 
   // A different kind of work: the lines written for the last one don't fit it.
   function chooseTrade(t: Trade) {
+    setDig({});
     if (trade && trade.key !== t.key) {
       setProfile({});
       setQ(0);
@@ -386,7 +411,6 @@ export function Experience({
     setProfile({});
     setQ(0);
     setTyped("");
-    setTasted("");
     setAsk(start === "kit" ? "kit" : "call");
     go("pile");
   }
@@ -398,6 +422,23 @@ export function Experience({
     setTyped(l?.kind === "line" && t ? (p[l.key]?.t ?? draftLine(p, d, t)) : "");
     setQ(n);
     moved.current = true;
+  }
+
+  function startDig() {
+    setDigQ(0);
+    setError("");
+    go("dig");
+  }
+
+  // One dig answer. After the third, the plan is ready.
+  function pickDig(key: string, el: Element) {
+    burstAt(el);
+    engaged();
+    setDig((d) => ({ ...d, [DIG_KEYS[digQ]]: key }));
+    if (digQ < 2) {
+      setDigQ(digQ + 1);
+      moved.current = true;
+    } else go("ready");
   }
 
   function pickDrive(key: string, el: Element) {
@@ -438,10 +479,16 @@ export function Experience({
     else if (step === "trade" && (starter || note?.answer)) reset();
     else if (step === "trade") go("ask");
     else if (step === "move") go("trade");
-    else if (step === "taste") go("move");
+    else if (step === "dig") {
+      if (digQ > 0) setDigQ(digQ - 1);
+      else go("move");
+    } else if (step === "ready") {
+      setError("");
+      go("dig");
+    }
     else if (step === "page") {
       if (q > 0) openQ(q - 1);
-      else go("taste");
+      else go(actionPlan ? "ready" : "move");
     } else if (step === "offer") go("page");
     else if (step === "call") go(pageDone ? "offer" : move ? "move" : "pile");
   }
@@ -467,6 +514,46 @@ export function Experience({
   }
   function pointerOff() {
     fieldRef.current?.pointer(0, 0, false);
+  }
+
+  // "Send me my plan": the answers go up as keys, the plan comes back as a private link.
+  async function sendPlan(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const name = String(fd.get("name") ?? "").trim();
+    const email = String(fd.get("email") ?? "").trim();
+    if (!name) return setError(DIG_COPY.errors.name);
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setError(DIG_COPY.errors.email);
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          want: "plan",
+          name,
+          email,
+          phone: String(fd.get("phone") ?? ""),
+          note: note?.id ?? "",
+          first: first?.id ?? "",
+          answer,
+          trade: trade?.key ?? "",
+          door: starter ? "first" : "main",
+          source: starter ? "first" : "home",
+          dig: digKeys,
+          tag: currentTag(),
+          website: String(fd.get("website") ?? ""),
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as { error?: string; plan?: string } | null;
+      if (!res.ok || !json?.plan) throw new Error(json?.error || DIG_COPY.errors.down);
+      track("sent", doorKey);
+      window.location.assign(json.plan);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : DIG_COPY.errors.down);
+      setBusy(false);
+    }
   }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -791,10 +878,10 @@ export function Experience({
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-                <button type="button" className="btn btn-primary btn-big" onClick={() => go("taste")}>
-                  {SITE.taste.cta} <span aria-hidden>→</span>
+                <button type="button" className="btn btn-primary btn-big" onClick={startDig}>
+                  {DIG_COPY.cta} <span aria-hidden>→</span>
                 </button>
-                <p className="text-sm font-medium text-ink/75">{SITE.taste.ctaNote}</p>
+                <p className="text-sm font-medium text-ink/75">{DIG_COPY.ctaNote}</p>
               </div>
               {!starter && (
                 <p className="mt-4 text-[0.98rem] text-ink/80">
@@ -814,60 +901,107 @@ export function Experience({
             </div>
           )}
 
-          {/* the taste: a one-minute lesson, the one small thing, and "did you do it?" */}
-          {step === "taste" && move && part && trade && (
-            <div key="taste" className="mess-panel">
+          {/* the dig: three questions that find where it's really stuck */}
+          {step === "dig" && trade && digPart && (
+            <div key={`dig-${digQ}`} className="mess-panel">
               {topBar}
-              <p className="eyebrow">{SITE.taste.eyebrow}</p>
-              <h2 ref={headRef} tabIndex={-1} className={`${h2} mt-2 text-[clamp(1.8rem,7.2vw,2.8rem)] leading-[1.03]`}>
-                {SITE.taste.lesson[part].title}
+              <p className="eyebrow">
+                {DIG_COPY.eyebrow} · {DIG_COPY.count(digQ + 1)}
+              </p>
+              <div className="mt-2 flex gap-1.5" aria-hidden>
+                {[0, 1, 2].map((d) => (
+                  <span key={d} className={`h-1.5 rounded-full transition-all ${d <= digQ ? "w-10 bg-accent" : "w-5 bg-ink/25"}`} />
+                ))}
+              </div>
+              <h2 ref={headRef} tabIndex={-1} className={`${h2} mt-4 text-[clamp(1.8rem,7.2vw,2.8rem)] leading-[1.03]`}>
+                {digAsk[DIG_KEYS[digQ]].ask}
               </h2>
-              <div className="mt-5 grid gap-5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:items-start">
-                <Clip clip={CLIPS[part]} />
-                <ol className="space-y-2.5">
-                  {SITE.taste.lesson[part].says(trade).map((line, i) => (
-                    <li key={i} className="flex gap-3 text-[1.02rem] leading-snug text-ink/85">
-                      <span className="mt-0.5 font-mono text-xs font-semibold text-accent">{i + 1}</span>
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ol>
+              <p className="mt-2 max-w-xl text-[0.98rem] leading-snug text-ink/75">{digAsk[DIG_KEYS[digQ]].why}</p>
+              <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+                {digOptions.map((o) => (
+                  <button key={o.key} type="button" className="opt" data-on={dig[DIG_KEYS[digQ]] === o.key || undefined} onClick={(e) => pickDig(o.key, e.currentTarget)}>
+                    <span>
+                      <span className="block font-semibold">{o.label}</span>
+                      {o.sub && <span className="mt-0.5 block text-sm font-normal opacity-75">{o.sub}</span>}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* the plan is ready: what we heard, where it's stuck, what's inside. Then: where should we send it? */}
+          {step === "ready" && trade && actionPlan && (
+            <div key="ready" className="mess-panel">
+              {topBar}
+              <p className="eyebrow">{DIG_COPY.eyebrow}</p>
+              <h2 ref={headRef} tabIndex={-1} className={`${h2} mt-2 text-[clamp(2rem,8vw,3.1rem)] leading-[1.02]`}>
+                {DIG_COPY.readyTitle}
+              </h2>
+              <p className="mt-2 max-w-xl text-[1.02rem] leading-snug text-ink/80">{DIG_COPY.readyLead}</p>
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-line bg-card/70 p-4">
+                  <p className="eyebrow">{DIG_COPY.heard}</p>
+                  <ul className="mt-2 space-y-1">
+                    {actionPlan.heard.map((h) => (
+                      <li key={h} className="flex gap-2 text-[0.95rem] leading-snug text-ink/85">
+                        <span className="text-accent" aria-hidden>
+                          ✓
+                        </span>
+                        <span>{h}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-2xl border border-accent/50 bg-accent/10 p-4">
+                  <p className="eyebrow">{DIG_COPY.stuck}</p>
+                  <p className="mt-2 font-display text-[1.35rem] font-extrabold leading-[1.1] text-ink">{actionPlan.stuck.title}</p>
+                  <p className="mt-2 text-[0.95rem] leading-snug text-ink/80">{actionPlan.stuck.line}</p>
+                </div>
               </div>
 
-              <p className="mb-3 mt-7 font-display text-xl font-extrabold text-ink">{SITE.taste.now}</p>
-              {moveCard}
-              {starter && firstPiece?.first && <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/75">{firstPiece.first}</p>}
+              <p className="eyebrow mt-6">{DIG_COPY.inside}</p>
+              <ol className="mt-2 space-y-2">
+                {actionPlan.steps.map((st, i) => (
+                  <li key={st.title} className="flex items-start gap-3 rounded-xl border border-line bg-card/70 p-3">
+                    <span className="font-display text-2xl font-extrabold leading-none text-accent">{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-display text-[1.08rem] font-bold leading-snug text-ink">{st.title}</span>
+                      <span className="mt-1 block text-xs text-ink/65">
+                        🔒 {DIG_COPY.locked} · about {st.mins} min
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
 
-              {!tasted ? (
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                  <button type="button" className="btn btn-primary btn-big justify-center" onClick={(e) => { burstAt(e.currentTarget); setTasted("did"); }}>
-                    {SITE.taste.did}
-                  </button>
-                  <button type="button" className="btn btn-ghost btn-big justify-center" onClick={() => setTasted("later")}>
-                    {SITE.taste.later}
-                  </button>
+              <form onSubmit={sendPlan} className="mt-6 max-w-xl" noValidate>
+                <p className="font-display text-2xl font-extrabold text-ink">{DIG_COPY.where}</p>
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  <input name="name" autoComplete="given-name" required maxLength={80} className="input" placeholder={DIG_COPY.name} aria-label={DIG_COPY.name} />
+                  <input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={160} className="input" placeholder={DIG_COPY.email} aria-label={DIG_COPY.email} />
                 </div>
-              ) : (
-                <div className="mt-6">
-                  <p className="max-w-xl text-[1.05rem] font-semibold leading-snug text-ink">{tasted === "did" ? SITE.taste.didNote : SITE.taste.laterNote}</p>
-                  <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
-                    <div className="road" data-road="same">
-                      <p className="eyebrow">{SITE.page.stakes.same}</p>
-                      <p className="mt-1.5 text-[0.98rem] leading-snug">{STAKES[part].same}</p>
-                    </div>
-                    <div className="road" data-road="ahead">
-                      <p className="eyebrow">{SITE.page.stakes.ahead}</p>
-                      <p className="mt-1.5 text-[0.98rem] font-semibold leading-snug text-ink">{STAKES[part].ahead}</p>
-                    </div>
-                  </div>
-                  <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-                    <button type="button" className="btn btn-primary btn-big" onClick={startPage}>
-                      {SITE.page.cta} <span aria-hidden>→</span>
-                    </button>
-                    <p className="text-sm font-medium text-ink/75">{SITE.page.ctaNote}</p>
-                  </div>
-                </div>
-              )}
+                <input name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={30} className="input mt-2.5" placeholder={DIG_COPY.phone} aria-label={DIG_COPY.phone} />
+                <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+                {error && (
+                  <p role="alert" className="mt-3 text-sm font-semibold text-err">
+                    {error}
+                  </p>
+                )}
+                <button className="btn btn-primary btn-big mt-4 w-full justify-center sm:w-auto" disabled={busy}>
+                  {busy ? DIG_COPY.sending : DIG_COPY.send} <span aria-hidden>→</span>
+                </button>
+                <p className="mt-3 text-sm leading-snug text-ink/70">
+                  {DIG_COPY.fine}{" "}
+                  <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
+                    {SITE.call.privacy}
+                  </Link>
+                </p>
+              </form>
+              <button type="button" onClick={startPage} className="mt-5 block text-sm font-semibold text-sub underline decoration-line decoration-2 underline-offset-4 transition hover:text-ink">
+                {DIG_COPY.skip} →
+              </button>
             </div>
           )}
 

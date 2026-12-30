@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { dayStamp } from "@/lib/meta";
 import { cleanTag } from "@/lib/site";
 
-const STEPS = ["land", "tap", "move", "page", "offer", "board", "form", "sent", "call"];
+const STEPS = ["land", "tap", "move", "dig", "plan", "page", "offer", "board", "form", "sent", "call"];
 const DOORS = ["main", "first", "kit"];
 
 // Counts how many people reach each step on the public pages, per day and per
