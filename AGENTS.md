@@ -9,6 +9,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
 Client platform for Messy Launch (helps business owners through the messy early stage).
 Public marketing site + Mission Control (admin) + Client Portal.
 
+## Next build (planned, not built)
+
+`docs/plans/2026-12-30-one-door-six-weeks.md` is the owner-approved direction for the next build: one front door, a playable first level, six weeks in four parts, the business on one page, $29.99 a year, the AI team. Read it before changing the public flow, the plan engine or the portal, and build it one phase at a time. Until a phase ships, everything below describes what is live.
+
 ## Stack (verified — do not assume otherwise)
 
 - **Next.js 16** App Router, TypeScript, React 19. `params`/`searchParams` are **Promises** — always `await` them.
