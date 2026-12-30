@@ -35,6 +35,7 @@ async function main() {
     ["/kit", 200],
     ["/kit/thanks", 200],
     ["/privacy", 200],
+    ["/words", 200],
     ["/terms", 200],
     // the first site's pages are retired: old links land on the new front door
     ["/niches", 307],

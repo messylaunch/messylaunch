@@ -910,6 +910,7 @@ export const SITE = {
   footer: {
     strip: "bring the mess",
     pages: [
+      { href: "/words", label: "Plain words" },
       { href: "/kit", label: "On your own" },
       { href: "/first", label: "No paying customers yet?" },
     ],

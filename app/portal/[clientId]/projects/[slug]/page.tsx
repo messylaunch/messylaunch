@@ -77,6 +77,15 @@ export default async function PortalProject({
           </Link>
         )}
 
+        {!plan.needsIntake && (
+          <p className="text-sm text-sub">
+            Hit a word you don&apos;t know?{" "}
+            <Link href="/words" className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 hover:text-accent">
+              Business words, in plain words →
+            </Link>
+          </p>
+        )}
+
         {canConnect && <ConnectCard clientId={clientId} has={!!member.connectorHash} since={member.connectorAt ? fmtDate(member.connectorAt) : null} address={connectorAddress()} />}
 
         {extraTasks.length > 0 && (
