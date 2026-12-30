@@ -8,6 +8,7 @@ import { getLessonProgress, percent } from "@/lib/progress";
 import { RocketGauge } from "@/components/board/RocketGauge";
 import { PART_NAME, partCounts } from "@/lib/board";
 import { planState, weekLabel, weekOf } from "@/lib/plan";
+import { DAY_NAME } from "@/lib/course";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,67 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
             : state.lessonsLeft
               ? "Each answer goes onto your page. Then you pick one play for the week."
               : "One to do this week. Star the ones you want to get to.";
+        // Once they've started, home is their desk: the rocket as the gauge,
+        // this week's move as a note, their line pinned beside it, wins stamped below.
+        if (!state.needsIntake) {
+          const href = `/portal/${client.id}/projects/${p.slug}`;
+          const said = state.plan.log[state.plan.log.length - 1]?.next;
+          const line = state.plan.profile.line?.t;
+          const filled = Object.keys(state.plan.profile).length;
+          const wins = state.weeks.filter((w) => w.task.status === "APPROVED");
+          return (
+            <section key={p.id} className="card mt-8 !border-accent/50 p-5 sm:p-7" aria-label={`${p.business.name}: your plan`}>
+              <div className="grid grid-cols-[4.5rem_1fr] items-start gap-5 sm:grid-cols-[7rem_1fr] sm:gap-7">
+                <div className="text-center">
+                  <RocketGauge counts={partCounts(state.placed)} lit={state.launched} className="mx-auto h-28 w-auto sm:h-40" title={`${state.count} of ${state.total} pieces in place`} />
+                  <p className="mt-2 font-mono text-[0.68rem] leading-tight text-sub">
+                    {state.count} of {state.total}
+                    <br />
+                    in place
+                  </p>
+                </div>
+                <div className="grid min-w-0 gap-6 lg:grid-cols-[1.2fr_1fr]">
+                  <Link href={href} className="sheet block transition-transform hover:-translate-y-0.5">
+                    <p className="sheet-tag">
+                      {weekOf(state)}
+                      {state.plan.day ? ` · your day: ${DAY_NAME[state.plan.day]}` : ""}
+                    </p>
+                    <p className="mt-1.5 font-display text-[clamp(1.45rem,5.2vw,2.05rem)] font-extrabold leading-[1.05] tracking-tight">{headline}</p>
+                    <p className="mt-1.5 opacity-80">{sub}</p>
+                    {said && (
+                      <p className="sheet-hand mt-3 text-[1.4rem]">
+                        <span className="opacity-60">Next, you said: </span>
+                        {said}
+                      </p>
+                    )}
+                    <span className="btn btn-primary mt-4 !py-2 text-sm">
+                      Open your plan <span aria-hidden>→</span>
+                    </span>
+                  </Link>
+                  <Link href={`${href}#page`} className="sheet block transition-transform hover:-translate-y-0.5" style={{ transform: "rotate(1.1deg)" }}>
+                    <p className="sheet-tag">Your page · {state.trade.label}</p>
+                    {line ? (
+                      <p className="sheet-hand mt-2 text-[1.5rem]">{line}</p>
+                    ) : (
+                      <p className="mt-2 opacity-75">Your one line goes here, in your own words, after the first four questions.</p>
+                    )}
+                    <p className="sheet-tag mt-3">{filled} of 16 lines filled in</p>
+                  </Link>
+                </div>
+              </div>
+              {wins.length > 0 && (
+                <ul className="mt-6 flex flex-wrap gap-x-3 gap-y-3 border-t border-line pt-5" aria-label="In place so far">
+                  {wins.map((w) => (
+                    <li key={w.task.id} className="stamp">
+                      <small>In place · week {w.week}</small>
+                      {w.piece.name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        }
         return (
           <Link
             key={p.id}
