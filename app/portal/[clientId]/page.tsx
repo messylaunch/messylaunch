@@ -55,21 +55,21 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
               ? `Turned in: ${cur.piece.name}`
               : cur.task.status === "CHANGES_REQUESTED"
                 ? `One more pass: ${cur.piece.name}`
-                : `This week: ${cur.piece.name}`
+                : `Your move: ${cur.piece.name}`
             : state.lessonsLeft && state.stage && state.stage !== "LAUNCH"
               ? `${PART_NAME[state.stage]}: four quick questions.`
               : state.list.length
-                ? "Pick this week's play."
+                ? "Pick your next play."
                 : "Every piece is in place.";
         const sub = state.needsIntake
-          ? "What you want from this, and your day of the week. Then week one."
+          ? "What you want from this, and the day you'll work on it. Then step two."
           : cur
             ? cur.task.status === "SUBMITTED"
               ? "It's with your coach. You'll hear what worked, one thing to fix, and the call."
-              : `${weekLabel(cur.piece, cur.week)} · due ${fmtDate(cur.task.dueDate)}`
+              : cur.task.dueDate ? `${weekLabel(cur.piece, cur.week)} · due ${fmtDate(cur.task.dueDate)}` : `${weekLabel(cur.piece, cur.week)} · at your pace`
             : state.lessonsLeft
-              ? "Each answer goes onto your page. Then you pick one play for the week."
-              : "One to do this week. Star the ones you want to get to.";
+              ? "Each answer goes onto your page. Then you pick one play."
+              : "One to do now. Star the ones you want to get to.";
         // Once they've started, home is their desk: the rocket as the gauge,
         // this week's move as a note, their line pinned beside it, wins stamped below.
         if (!state.needsIntake) {
@@ -122,7 +122,7 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
                 <ul className="mt-6 flex flex-wrap gap-x-3 gap-y-3 border-t border-line pt-5" aria-label="In place so far">
                   {wins.map((w) => (
                     <li key={w.task.id} className="stamp">
-                      <small>In place · week {w.week}</small>
+                      <small>In place · {weekLabel(w.piece, w.week).toLowerCase()}</small>
                       {w.piece.name}
                     </li>
                   ))}

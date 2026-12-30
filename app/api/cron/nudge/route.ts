@@ -49,9 +49,9 @@ export async function GET(req: Request) {
     const note = cur
       ? { title: `📌 Your day: ${cur.piece.name}`, body: step ? `Next small step: ${step}` : "Turn in what you have. Rough beats perfect." }
       : state.lessonsLeft && part
-        ? { title: `📌 Your day: ${part}`, body: "Four quick questions, then you pick this week's play." }
+        ? { title: `📌 Your day: ${part}`, body: "Four quick questions, then you pick your next play." }
         : state.list.length
-          ? { title: "📌 Your day: pick this week's play", body: `Start here: ${state.list.find((r) => r.start)?.piece.name ?? state.list[0].piece.name}.` }
+          ? { title: "📌 Your day: pick your next play", body: `Start here: ${state.list.find((r) => r.start)?.piece.name ?? state.list[0].piece.name}.` }
           : null;
     if (!note) continue;
 

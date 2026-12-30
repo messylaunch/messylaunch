@@ -393,7 +393,7 @@ export async function startPlan(formData: FormData) {
   if (parties) {
     await notify([parties.clientUserId], (userId) => ({
       title: "🚀 Your plan is ready",
-      body: "Start with three taps: what you want from this, and your day of the week.",
+      body: "Start with three taps: what you want from this, and the day you'll work on it.",
       href: parties.hrefFor(userId),
     }));
   }
@@ -545,7 +545,7 @@ export async function pickMove(formData: FormData) {
   if (!isAdmin && !state.list.some((n) => n.piece.key === key && n.ready)) return;
   if (key === LAUNCH.key && !launchReady(state.placed, isAdmin ? 4 : built)) return;
 
-  const rows = weekRows(piece, state.trade, state.week);
+  const rows = weekRows(piece, state.trade, state.week, state.plan.mode === "COACHED");
   await db.$transaction([
     db.projectSection.create({ data: { projectId, ...rows.section, items: { create: rows.items } } }),
     db.task.create({ data: { projectId, ...rows.task } }),
@@ -554,8 +554,8 @@ export async function pickMove(formData: FormData) {
   const other = isAdmin ? parties.clientUserId : parties.adminId;
   if (isAdmin || state.plan.mode === "COACHED") {
     await notify([other], (userId) => ({
-      title: isAdmin ? `🎯 This week: ${piece.name}` : `🎯 ${parties.clientName} picked: ${piece.name}`,
-      body: isAdmin ? rows.task.title : `${weekLabel(piece, state.week)}. Due ${fmtDate(rows.task.dueDate)}.`,
+      title: isAdmin ? `🎯 Your next move: ${piece.name}` : `🎯 ${parties.clientName} picked: ${piece.name}`,
+      body: isAdmin ? rows.task.title : rows.task.dueDate ? `${weekLabel(piece, state.week)}. Due ${fmtDate(rows.task.dueDate)}.` : `${weekLabel(piece, state.week)}.`,
       href: parties.hrefFor(userId),
     }));
   }

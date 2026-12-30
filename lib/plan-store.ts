@@ -23,10 +23,10 @@ export async function createPlanProject(businessId: string, mode: PlanMode, seed
     data: {
       businessId,
       slug,
-      title: `${OFFER.weeks}-week plan`,
-      description: "One piece a week: pick it, do the small steps, turn it in, get it looked at. Then the next one.",
+      title: "Your plan",
+      description: "One piece at a time: pick it, do the small steps, turn it in, get it looked at. Then the next one.",
       status: "ACTIVE",
-      dueDate: new Date(Date.now() + OFFER.weeks * 7 * 24 * 60 * 60 * 1000),
+      dueDate: mode === "COACHED" ? new Date(Date.now() + OFFER.weeks * 7 * 24 * 60 * 60 * 1000) : null,
       plan: {
         ...newPlan(mode, business.trade),
         // only our own piece keys, whatever was passed in

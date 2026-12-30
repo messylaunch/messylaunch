@@ -18,11 +18,11 @@ export const CLIPS = {
     title: "How it goes",
     beats: [
       { art: "pile", say: "It starts as a mess. Everybody's does." },
-      { art: "tap", say: "You tap the loudest part. You get one move for this week." },
+      { art: "tap", say: "You tap the loudest part. You get one move to start." },
       { art: "page", say: "Then your business goes on one page. Four parts, in your words." },
       { art: "raise", say: "Each part has a tiny lesson. Like: $20 more on a $100 job doubles what you keep.", ms: 6200 },
-      { art: "send", say: "Then one move a week. Small enough to do from your phone." },
-      { art: "weeks", say: "Six weeks: the work, money, meetings, awareness. Then a two-week launch." },
+      { art: "send", say: "Then one move at a time. Small enough to do from your phone." },
+      { art: "weeks", say: "Six steps: the work, money, meetings, awareness, then a launch. Your pace." },
       { art: "roads", say: "Same business, four months on. One version still a mess. One isn't.", ms: 5600 },
     ],
   },
@@ -33,7 +33,7 @@ export const CLIPS = {
     beats: [
       { art: "pile", say: "You do a lot of things. A stranger can only buy one." },
       { art: "page", say: "Four taps: who it's for, what they worry about, the one thing, your line." },
-      { art: "send", say: "Then one play this week. You pick it." },
+      { art: "send", say: "Then one play. You pick it." },
     ],
   },
   MONEY: {
@@ -42,7 +42,7 @@ export const CLIPS = {
     beats: [
       { art: "raise", say: "A $100 job that costs $80 leaves $20. Charge $120 and you keep double.", ms: 6200 },
       { art: "page", say: "Four taps: what a job costs, what you charge, how it feels, when you're paid." },
-      { art: "send", say: "Then one play this week, on the number." },
+      { art: "send", say: "Then one play, on the number." },
     ],
   },
   MEETINGS: {
@@ -51,7 +51,7 @@ export const CLIPS = {
     beats: [
       { art: "tap", say: "People ask. Then nothing. Usually they're busy, not saying no." },
       { art: "page", say: "Four taps: how they book, your answer to “how much?”, what happens after." },
-      { art: "send", say: "Then one play this week: one message, to someone who already asked." },
+      { art: "send", say: "Then one play: one message, to someone who already asked." },
     ],
   },
   AWARENESS: {
@@ -60,7 +60,7 @@ export const CLIPS = {
     beats: [
       { art: "send", say: "The quickest attention is people who already know you." },
       { art: "page", say: "Four taps: who you can text, who sends you work, the question you always get." },
-      { art: "rocket", say: "Then one play this week. After that: a two-week push you can count." },
+      { art: "rocket", say: "Then one play. After that: a two-week push you can count." },
     ],
   },
 } satisfies Record<string, Clip>;

@@ -181,7 +181,7 @@ function Weeks() {
       })}
       <path className="ink hot draw" pathLength={1} d="M212 132 h92" style={d(3.6)} />
       <text x="258" y="150" fontSize="11" textAnchor="middle" className="hot-t pop" style={d(3.8)}>
-        two-week launch
+        the launch
       </text>
     </>
   );
@@ -204,7 +204,7 @@ function Roads() {
         style={d(0.3)}
       />
       <text x="286" y="162" fontSize="11" textAnchor="end" opacity="0.7" className="pop" style={d(1.4)}>
-        same weeks
+        same as now
       </text>
       {/* one move a week: six steps up */}
       <path
@@ -218,7 +218,7 @@ function Roads() {
         <path className="fill-hot" d="M284 12 l5 11 l12 1.5 l-9 8.5 l2.5 12 l-10.5 -6 l-10.5 6 l2.5 -12 l-9 -8.5 l12 -1.5 z" />
       </g>
       <text x="150" y="40" fontSize="12" textAnchor="middle" className="hot-t pop" style={d(2.2)}>
-        one move a week
+        one move at a time
       </text>
     </>
   );

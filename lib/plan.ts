@@ -28,6 +28,7 @@ import {
   type Part,
   type Piece,
   type Suggestion,
+  COURSE,
 } from "./board";
 import { RULES, findDrive, lessonsOf, readSaved, type Lesson, type Profile } from "./course";
 import { EXTRAS } from "./plays";
@@ -343,9 +344,14 @@ export function planState<T extends TaskRow, I>(
 // is the moment a client sees what they signed up for. The push runs two weeks.
 export const weeksFor = (piece: Piece) => (piece.key === LAUNCH.key ? 2 : 1);
 export const dueDays = (piece: Piece, week: number) => (piece.key === LAUNCH.key ? 14 : week === 1 ? 3 : 7);
-export const weekLabel = (piece: Piece, week: number) => (weeksFor(piece) > 1 ? `Weeks ${week}–${week + weeksFor(piece) - 1}` : `Week ${week}`);
+// What a move is called: the step it belongs to. Step 1 is the start card, the
+// four parts are steps 2 to 5, the push is step 6. Anything after is a play.
+export const STEPS = 6;
+export const weekLabel = (piece: Piece, week: number) => (piece.key === LAUNCH.key ? `Step ${STEPS}` : week < STEPS - 1 ? `Step ${week + 1}` : "Another play");
 
-export function weekRows(piece: Piece, trade: Trade, week: number) {
+// `dated` is for a coached plan, where the coach keeps the pace. On your own
+// only the push carries a date (a push without an end isn't one).
+export function weekRows(piece: Piece, trade: Trade, week: number, dated = true) {
   const move = piece.move(trade);
   return {
     section: { title: `${weekLabel(piece, week)} · ${piece.name}`, order: week, pieceKey: piece.key },
@@ -358,7 +364,7 @@ export function weekRows(piece: Piece, trade: Trade, week: number) {
       details: `${move.body}\n\nTurn in: ${piece.proof}`,
       assignedTo: "CLIENT",
       pieceKey: piece.key,
-      dueDate: new Date(Date.now() + dueDays(piece, week) * 24 * 60 * 60 * 1000),
+      dueDate: dated || piece.key === LAUNCH.key ? new Date(Date.now() + dueDays(piece, week) * 24 * 60 * 60 * 1000) : null,
     },
   };
 }
@@ -402,12 +408,14 @@ export function mapRows(mode: PlanMode) {
 }
 
 // "Week 3 of 6", and "round 2" once they're past the first six.
-export function weekOf(s: { week: number; round: number }) {
-  const n = ((s.week - 1) % s.round) + 1;
-  const r = Math.floor((s.week - 1) / s.round) + 1;
-  return `Week ${n} of ${s.round}${r > 1 ? ` · round ${r}` : ""}`;
+// Where they are, in steps. No clock in it: the pace is theirs.
+export function weekOf(s: { stage: Part | "LAUNCH" | null; needsIntake?: boolean; launched?: boolean }) {
+  if (s.needsIntake) return `Step 1 of ${STEPS}`;
+  if (s.stage === "LAUNCH") return `Step ${STEPS} of ${STEPS}`;
+  if (s.stage) return `Step ${COURSE.indexOf(s.stage) + 2} of ${STEPS}`;
+  return s.launched ? `All ${STEPS} steps done` : "Past the six steps";
 }
 
-export function planSummary(s: { count: number; total: number; week: number; round: number }) {
+export function planSummary(s: { count: number; total: number; stage: Part | "LAUNCH" | null; needsIntake?: boolean; launched?: boolean }) {
   return `${s.count} of ${s.total} in place · ${weekOf(s).toLowerCase()}`;
 }

@@ -144,7 +144,7 @@ export default async function ClientDetail({
                 {!b.projects.some((p) => p.plan !== null) && (
                   <form action={startPlan} className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line px-4 py-3">
                     <input type="hidden" name="businessId" value={b.id} />
-                    <p className="mr-auto text-sm font-semibold text-ink">Start {first} on the {OFFER.weeks}-week plan</p>
+                    <p className="mr-auto text-sm font-semibold text-ink">Start {first} on the six-step plan</p>
                     <select name="mode" defaultValue="COACHED" className="input !w-auto !py-2 text-sm" aria-label="How they'll do it">
                       <option value="COACHED">{OFFER.coach.name} (you review each move)</option>
                       <option value="SOLO">{OFFER.solo.name} (platform only)</option>

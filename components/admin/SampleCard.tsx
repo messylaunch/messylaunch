@@ -13,7 +13,7 @@ export async function SampleCard({ first }: { first: boolean }) {
       <p className="eyebrow">See what a member sees</p>
       <h2 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-ink">Open a sample plan and tap through it.</h2>
       <p className="mt-1 max-w-2xl text-sub">
-        Pick a kind of work and a moment. You get the real thing a member gets: the questions, their page, the list of plays, this week&apos;s move. It&apos;s
+        Pick a kind of work and a moment. You get the real thing a member gets: the questions, their page, the list of plays, their move. It&apos;s
         marked as a sample and never counts as a client.
       </p>
 

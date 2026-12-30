@@ -20,7 +20,6 @@ import { planState, weekLabel, weekOf } from "./plan";
 import { writeDayNote } from "./plan-store";
 import { isSample } from "./sample";
 import { getSettings } from "./settings";
-import { OFFER } from "./site";
 
 export const connectorAddress = () => `${appBaseUrl()}/api/mcp`;
 
@@ -37,7 +36,7 @@ export function readKey(req: Request): string {
 
 export const SERVER = { name: "messylaunch-plan", title: "MessyLaunch · my plan", version: "1.0.0" };
 export const INSTRUCTIONS =
-  "Reads one member's own six-week business plan on MessyLaunch and saves their daily check-in. Everything it returns is that member's own plan. The weekly questions, picking a play and turning work in happen in the app.";
+  "Reads one member's own six-step business plan on MessyLaunch and saves their daily check-in. Everything it returns is that member's own plan. The questions for each step, picking a play and turning work in happen in the app.";
 
 const none = { type: "object", properties: {}, additionalProperties: false } as const;
 
@@ -46,7 +45,7 @@ export const TOOLS = [
     name: "get_my_plan",
     title: "Where my plan is",
     description:
-      "Reads where the member is on their MessyLaunch plan: the week, this week's move with its small steps and what to turn in, what is already in place, why they are doing it, their day of the week, and the next small thing they said at their last check-in. Use it when they ask what to do next, what to do today, or how their plan is going.",
+      "Reads where the member is on their MessyLaunch plan: the step, their current move with its small steps and what to turn in, what is already in place, why they are doing it, their day of the week, and the next small thing they said at their last check-in. Use it when they ask what to do next, what to do today, or how their plan is going.",
     inputSchema: none,
     annotations: { title: "Where my plan is", readOnlyHint: true },
   },
@@ -62,7 +61,7 @@ export const TOOLS = [
     name: "list_plays",
     title: "Plays I can pick",
     description:
-      "Lists the plays the member can pick from for the part of the plan they are on, with the one to start with and roughly how long each takes. Use it when they are choosing what to do this week. The pick itself is made in the app.",
+      "Lists the plays the member can pick from for the part of the plan they are on, with the one to start with and roughly how long each takes. Use it when they are choosing what to do next. The pick itself is made in the app.",
     inputSchema: none,
     annotations: { title: "Plays I can pick", readOnlyHint: true },
   },
@@ -120,7 +119,7 @@ const STATUS: Record<string, string> = {
 function planText(m: Member): string {
   const s = m.state;
   const plan = s.plan;
-  const out: string[] = [`${named(m)} · ${OFFER.weeks}-week plan, ${plan.mode === "COACHED" ? "with a coach" : "on their own"}.`];
+  const out: string[] = [`${named(m)} · six-step plan at their own pace, ${plan.mode === "COACHED" ? "with a coach" : "on their own"}.`];
   if (s.needsIntake) {
     out.push("They haven't started yet. The first step is in the app: what they want from this, and their day of the week.", `Open the plan: ${planUrl(m)}`);
     return out.join("\n");
@@ -136,7 +135,7 @@ function planText(m: Member): string {
     const body = (cur.task.details ?? move.body).split("\n\nTurn in: ")[0];
     out.push(
       "",
-      `This week's move: ${cur.piece.name} (${PART_NAME[cur.piece.part]}). ${weekLabel(cur.piece, cur.week)}, due ${fmtDate(cur.task.dueDate)}, ${STATUS[cur.task.status] ?? "open"}.`,
+      `Their current move: ${cur.piece.name} (${PART_NAME[cur.piece.part]}). ${weekLabel(cur.piece, cur.week)}${cur.task.dueDate ? `, due ${fmtDate(cur.task.dueDate)}` : ""}, ${STATUS[cur.task.status] ?? "open"}.`,
       move.title,
       body,
       "",
@@ -147,10 +146,10 @@ function planText(m: Member): string {
     );
     if (cur.task.status === "CHANGES_REQUESTED" && cur.task.reviewNote) out.push(`The note that came back: ${cur.task.reviewNote.slice(0, 600)}`);
   } else if (s.lessonsLeft && s.stage && s.stage !== "LAUNCH") {
-    out.push("", `Next: ${s.lessonsLeft} quick question${s.lessonsLeft === 1 ? "" : "s"} about ${PART_NAME[s.stage].toLowerCase()}, answered in the app, one tap each. Then they pick a play for the week.`);
+    out.push("", `Next: ${s.lessonsLeft} quick question${s.lessonsLeft === 1 ? "" : "s"} about ${PART_NAME[s.stage].toLowerCase()}, answered in the app, one tap each. Then they pick a play.`);
   } else if (s.list.length) {
     const start = s.list.find((p) => p.start) ?? s.list[0];
-    out.push("", `Next: pick this week's play, in the app. The one to start with: ${start.piece.name}.`);
+    out.push("", `Next: pick their next play, in the app. The one to start with: ${start.piece.name}.`);
   } else {
     out.push("", "Every piece is in place.");
   }
@@ -179,11 +178,11 @@ function pageText(m: Member): string {
 function playsText(m: Member): string {
   const s = m.state;
   if (s.needsIntake) return `They haven't started yet, so there's no list. The first step is in the app.\nOpen the plan: ${planUrl(m)}`;
-  if (s.current && s.current.task.status !== "APPROVED") return `A move is under way this week: ${s.current.piece.name}. The next list opens once it's in place.`;
+  if (s.current && s.current.task.status !== "APPROVED") return `A move is under way: ${s.current.piece.name}. The next list opens once it's in place.`;
   if (!s.list.length) return s.lessonsLeft ? "The list opens after this part's four questions, which are answered in the app." : "Nothing left to pick: every piece is in place.";
   const where = s.stage === "LAUNCH" ? "the two-week push" : s.stage ? PART_NAME[s.stage].toLowerCase() : "what's left";
   return [
-    `Plays for ${where}. They pick one for the week, in the app: ${planUrl(m)}`,
+    `Plays for ${where}. They pick one, in the app: ${planUrl(m)}`,
     ...s.list.map((p) =>
       [`- ${p.piece.name}${p.start ? " (start here)" : ""}${p.mine ? " (starred)" : ""}: ${p.because}`, `About ${p.piece.mins} minutes.`, p.ready ? "" : `Needs first: ${p.waits.join(", ")}.`]
         .filter(Boolean)

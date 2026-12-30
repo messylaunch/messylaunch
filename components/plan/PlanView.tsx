@@ -38,7 +38,7 @@ type Shared = { projectId: string; state: State; coach: boolean; first: string }
 const STATUS_WORD: Record<PieceStatus, string> = {
   had: "already had",
   built: "built here",
-  now: "this week",
+  now: "now",
   review: "turned in",
   open: "not yet",
   skip: "not for this one",
@@ -80,17 +80,17 @@ export function PlanView({ projectId, state, coach, clientId, first }: Shared & 
         <RocketGauge counts={counts} totals={totals} lit={state.launched} className="mx-auto h-52 w-auto sm:h-60" title={`${state.count} of ${state.total} pieces in place`} />
         <div>
           <p className="eyebrow">
-            {state.needsIntake ? "Before week one" : weekOf(state)} · {solo ? OFFER.solo.name : OFFER.coach.name}
+            {state.needsIntake ? "Step 1 of 6" : weekOf(state)} · {solo ? OFFER.solo.name : OFFER.coach.name}
           </p>
           <h2 className="mt-2 font-display text-[clamp(1.9rem,6vw,2.8rem)] font-extrabold leading-[1.02] tracking-tight text-ink">
-            {state.needsIntake ? "Six weeks. One small move a week." : `${state.count} of ${state.total} in place.`}
+            {state.needsIntake ? "Six steps. One small move at a time." : `${state.count} of ${state.total} in place.`}
           </h2>
           <p className="mt-2 text-sub">
             {state.needsIntake
-              ? "The work, then money, then meetings, then awareness, then a two-week push. Each week: four quick questions, then one play you pick."
+              ? "Start, the work, money, meetings, awareness, then a two-week push. Each step: four quick questions, then one play you pick. Go at your pace."
               : builtHere > 0
                 ? `${coach ? first : "You"} started with ${state.had}. ${builtHere} built here so far.`
-                : `${coach ? first : "You"} started with ${state.had}. The rest get built one a week.`}
+                : `${coach ? first : "You"} started with ${state.had}. The rest get built one at a time.`}
           </p>
           {drive && !state.needsIntake && (
             <p className="mt-3 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-[0.95rem] leading-snug text-ink">
@@ -120,7 +120,7 @@ export function PlanView({ projectId, state, coach, clientId, first }: Shared & 
             .filter((w) => w.task.status === "APPROVED")
             .map((w) => (
               <li key={w.task.id} className="stamp">
-                <small>In place · week {w.week}</small>
+                <small>In place · {weekLabel(w.piece, w.week).toLowerCase()}</small>
                 {w.piece.name}
               </li>
             ))}
@@ -135,7 +135,7 @@ export function PlanView({ projectId, state, coach, clientId, first }: Shared & 
         <section id="page" className="scroll-mt-24">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-2xl font-extrabold tracking-tight text-ink">{coach ? `${first}'s page` : "Your page"}</h2>
-            <p className="text-sm text-faint">The business on one sheet. It fills in as the weeks go.</p>
+            <p className="text-sm text-faint">The business on one sheet. It fills in as you go.</p>
           </div>
           <BusinessPage className="mt-4" work={state.trade.label} profile={plan.profile} drive={plan.drive} open={reached} />
           <EditLines projectId={projectId} state={state} parts={reached} />
@@ -287,9 +287,11 @@ function ThisWeek({ projectId, state, coach, first, w, solo, clientId }: Shared 
             <p className="eyebrow">
               {weekLabel(piece, w.week)} · {PART_NAME[piece.part]}
             </p>
-            <span className={`chip ml-auto ${late ? "!border-err/40 !text-err" : ""}`}>
-              {submitted ? "turned in" : late ? `was due ${fmtDate(task.dueDate)}` : `due ${fmtDate(task.dueDate)}`}
-            </span>
+            {(submitted || task.dueDate) && (
+              <span className={`chip ml-auto ${late ? "!border-err/40 !text-err" : ""}`}>
+                {submitted ? "turned in" : late ? `was due ${fmtDate(task.dueDate)}` : `due ${fmtDate(task.dueDate)}`}
+              </span>
+            )}
           </div>
           <h2 className="mt-2 font-display text-[clamp(1.9rem,6vw,2.7rem)] font-extrabold leading-[1.02] tracking-tight text-ink">{piece.name}</h2>
           <p className="mt-2 text-sub">
@@ -301,7 +303,7 @@ function ThisWeek({ projectId, state, coach, first, w, solo, clientId }: Shared 
         </div>
 
         <div className="move-card">
-          <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.22em] opacity-70">This week&apos;s move · about {piece.mins} minutes</p>
+          <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.22em] opacity-70">Your move · about {piece.mins} minutes</p>
           <p className="mt-2 font-display text-[clamp(1.4rem,5vw,1.9rem)] font-extrabold leading-[1.08] tracking-tight">{task.title}</p>
           <p className="mt-2.5 text-[1rem] leading-relaxed">{body}</p>
         </div>
@@ -462,7 +464,7 @@ function ThisWeek({ projectId, state, coach, first, w, solo, clientId }: Shared 
                   <form action={swapMove}>
                     <input type="hidden" name="projectId" value={projectId} />
                     <button className="text-sm font-semibold text-sub underline decoration-line decoration-2 underline-offset-4 hover:text-ink">
-                      Wrong piece for this week? Take it back and pick another
+                      Wrong piece for right now? Take it back and pick another
                     </button>
                   </form>
                 )}
@@ -512,12 +514,12 @@ function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boo
 
       {state.lookBack && (
         <div className="card !border-accent/50 p-5 sm:p-7">
-          <p className="eyebrow">{state.round} weeks in · look back</p>
+          <p className="eyebrow">Six steps done · look back</p>
           <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-ink">
             {state.had} in place then. {state.count} now.
           </h2>
           <p className="mt-2 text-sub">
-            Built here: {built.map((w) => w.piece.name).join(" · ")}. Every script is saved under “Built so far.” Take a week to use what&apos;s
+            Built here: {built.map((w) => w.piece.name).join(" · ")}. Every script is saved under “Built so far.” Take some time to use what&apos;s
             built, or pick the next one.
           </p>
           {drive && (
@@ -527,7 +529,7 @@ function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boo
           )}
           {coach && !solo && (
             <p className="mt-3 rounded-xl border border-line bg-card2/60 px-3 py-2 text-sm text-ink">
-              The ask for this week: “Can I show your before-and-after board?” That&apos;s where real proof for the site comes from.
+              The ask for now: “Can I show your before-and-after board?” That&apos;s where real proof for the site comes from.
             </p>
           )}
         </div>
@@ -551,10 +553,10 @@ function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boo
           {part ? ` · ${PART_NAME[part]}` : state.stage === "LAUNCH" ? " · The push" : ""}
         </p>
         <h2 className="mt-2 font-display text-[clamp(1.7rem,5.6vw,2.4rem)] font-extrabold leading-[1.04] tracking-tight text-ink">
-          {coach ? `${first}'s play for this week.` : "Pick this week's play."}
+          {coach ? `${first}'s next play.` : "Pick your next play."}
         </h2>
         <p className="mt-1 text-sub">
-          {coach ? `${first} picks one from this list, or you can assign any piece below.` : "Do one this week. Star the ones you want to get to: that's your list."}
+          {coach ? `${first} picks one from this list, or you can assign any piece below.` : "Do one now. Star the ones you want to get to: that's your list."}
         </p>
       </div>
 
@@ -581,7 +583,7 @@ function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boo
                     <form action={pickMove}>
                       {hid(p.key)}
                       <button className={`btn !py-2 text-sm ${r.start ? "btn-primary" : "btn-ghost"}`}>
-                        Do this one this week <span aria-hidden>→</span>
+                        Do this one next <span aria-hidden>→</span>
                       </button>
                     </form>
                   )}

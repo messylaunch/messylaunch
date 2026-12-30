@@ -23,9 +23,9 @@ export const isSample = (email: string | null | undefined) => !!email && email.e
 // How far along the sample is: weeks already in place, and whether a move is under way.
 export const MOMENTS = [
   { key: "start", label: "Day one", line: "the start card", built: 0, begun: false, picking: false, move: false },
-  { key: "pick", label: "Week one", line: "picking a play", built: 0, begun: true, picking: true, move: false },
-  { key: "week3", label: "Week three", line: "the next questions", built: 2, begun: true, picking: false, move: false },
-  { key: "push", label: "Week five", line: "a move under way", built: 4, begun: true, picking: true, move: true },
+  { key: "pick", label: "Step two", line: "picking a play", built: 0, begun: true, picking: true, move: false },
+  { key: "week3", label: "Step four", line: "the next questions", built: 2, begun: true, picking: false, move: false },
+  { key: "push", label: "Step six", line: "a move under way", built: 4, begun: true, picking: true, move: true },
 ] as const;
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -104,7 +104,7 @@ export async function buildSample(tradeKey: string, door: Door, momentKey: strin
     const pick = state?.list.find((r) => r.start) ?? state?.list.find((r) => r.ready);
     const piece = findPiece(pick?.piece.key);
     if (!state || !piece) return;
-    const rows = weekRows(piece, trade, state.week);
+    const rows = weekRows(piece, trade, state.week, false);
     const when = new Date();
     await db.projectSection.create({
       data: { projectId: project.id, ...rows.section, items: { create: rows.items.map((it, i) => ({ ...it, completedAt: inPlace || i < 2 ? when : null })) } },

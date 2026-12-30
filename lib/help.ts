@@ -96,8 +96,8 @@ export async function askHelp(_prev: HelpState, formData: FormData): Promise<Hel
       asked,
       [
         `Kind of work: ${state.trade.label}. They call the people who pay them “${state.trade.who}”.`,
-        current ? `This week's piece: ${current.name}. It's in place when: ${current.done}` : "They are between pieces, choosing the next one.",
-        current ? `This week's move: ${current.move(state.trade).body}` : "",
+        current ? `Their current piece: ${current.name}. It's in place when: ${current.done}` : "They are between pieces, choosing the next one.",
+        current ? `Their current move: ${current.move(state.trade).body}` : "",
         `Pieces in place so far: ${state.count} of ${state.total}.`,
         page ? `Their page so far: ${page}.` : "",
         why ? `What they want from this: ${why.short}.` : "",

@@ -1,4 +1,4 @@
-// The six weeks, as lessons.
+// The six steps, as lessons.
 //
 // Four parts in a fixed order (the work, money, meetings, awareness), four
 // short lessons each. Every lesson is the same shape: a clip of a few seconds
@@ -257,7 +257,7 @@ export const LESSONS: Lesson[] = [
 // The ground rules, asked once at the start of week 1.
 export const RULES = {
   title: "Ground rules",
-  lines: ["One move a week.", "Done means it left your phone.", "Rough beats perfect.", "We decide together, and it's okay."],
+  lines: ["One move at a time.", "Done means it left your phone.", "Rough beats perfect.", "We decide together, and it's okay."],
   day: {
     ask: "Which day is your Messy Launch day?",
     choices: [
@@ -500,8 +500,8 @@ export const STAKES: Record<Part, { same: string; ahead: string }> = {
 export const ROAD = {
   title: "Two ways the next four months go.",
   same: "If nothing changes",
-  ahead: "One move a week",
-  steps: ["Your business on one page. About five minutes.", "One small move a week, for six weeks.", "A two-week launch you can count."],
+  ahead: "One move at a time",
+  steps: ["Your business on one page. About five minutes.", "Six steps, one small move at a time. Your pace.", "It ends with a two-week launch you can count."],
   fine: "That's the plan. What it earns is up to your market, and we won't pretend otherwise.",
   // before we know why they're here
   anyone: {

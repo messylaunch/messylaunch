@@ -8,7 +8,7 @@ import { useState } from "react";
 import { saveIntake } from "@/lib/actions";
 import { FULL, LOUD, PARTS, PIECES, piecesOf } from "@/lib/board";
 import { BOOK, PAID, REACH } from "@/lib/plan";
-import { OFFER, SITE } from "@/lib/site";
+import { SITE } from "@/lib/site";
 
 export type IntakeInit = {
   trade: string;
@@ -149,7 +149,7 @@ export function Intake({ projectId, init, coach, first }: { projectId: string; i
             <input name="said" defaultValue={init.said} maxLength={300} className="input mt-2 !py-3 !text-base" placeholder="One line is plenty." />
           </label>
           <label className="block">
-            <span className="font-display text-xl font-bold text-ink">What would make these {OFFER.weeks} weeks worth it?</span>
+            <span className="font-display text-xl font-bold text-ink">What would make this worth it?</span>
             <span className="ml-2 text-sm text-faint">Optional</span>
             <input name="whyNow" defaultValue={init.whyNow} maxLength={300} className="input mt-2 !py-3 !text-base" placeholder="Something you could point at when it's done." />
           </label>
