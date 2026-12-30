@@ -3,7 +3,9 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { TaskCard } from "@/components/TaskCard";
 import { daysSince, fmtDate, isOverdue } from "@/lib/meta";
-import { planState, weekLabel, weekOf } from "@/lib/plan";
+import { LOOK_MARK, planState, readPlan, weekLabel, weekOf } from "@/lib/plan";
+import { findPiece } from "@/lib/board";
+import { lookNote } from "@/lib/actions";
 import { SampleCard } from "@/components/admin/SampleCard";
 import { isSample } from "@/lib/sample";
 
@@ -75,6 +77,17 @@ export default async function AdminDashboard() {
   const reviewTasks = needsReview.filter((t) => !t.pieceKey);
   const waiting = waitingOnClients.filter((t) => !t.pieceKey);
 
+  // work that members on their own checked themselves, that no person has answered yet
+  const toRead = planProjects
+    .filter((p) => readPlan(p.plan)?.mode === "SOLO" && !isSample(p.business.client.user.email))
+    .flatMap((p) =>
+      p.tasks
+        .filter((t) => t.status === "APPROVED" && t.submissionNote && t.pieceKey && daysSince(t.updatedAt.getTime()) <= 30 && !(t.reviewNote ?? "").includes(LOOK_MARK))
+        .map((t) => ({ t, p })),
+    )
+    .sort((a, b) => b.t.updatedAt.getTime() - a.t.updatedAt.getTime())
+    .slice(0, 8);
+
   const anyReal = planProjects.some((p) => !isSample(p.business.client.user.email));
 
   return (
@@ -86,6 +99,28 @@ export default async function AdminDashboard() {
 
       {/* nobody real on a plan yet: lead with "see what a member sees" */}
       {!anyReal && <SampleCard first />}
+
+      {toRead.length > 0 && (
+        <section>
+          <h2 className="text-lg font-bold text-ink">📥 Made on their own. Read it and say one thing.</h2>
+          <p className="mb-3 mt-1 text-sm text-sub">They checked this themselves, so it already counts. One line from a person is the part they can&apos;t get anywhere else.</p>
+          <div className="space-y-3">
+            {toRead.map(({ t, p }) => (
+              <div key={t.id} className="card p-5">
+                <p className="font-display text-lg font-bold leading-tight text-ink">
+                  {p.business.client.user.name} <span className="font-sans text-sm font-normal text-faint">· {findPiece(t.pieceKey)?.name ?? t.title} · {fmtDate(t.updatedAt)}</span>
+                </p>
+                <p className="mt-2 whitespace-pre-line break-words rounded-xl border border-line bg-paper px-3 py-2 text-[0.95rem] text-ink">{t.submissionNote}</p>
+                <form action={lookNote} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <input type="hidden" name="taskId" value={t.id} />
+                  <textarea name="note" required rows={2} maxLength={800} className="input flex-1" placeholder="What worked. The one thing to fix." aria-label={`A note for ${p.business.client.user.name}`} />
+                  <button className="btn btn-primary text-sm">Send it</button>
+                </form>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {onPlan.length > 0 && (
         <section>

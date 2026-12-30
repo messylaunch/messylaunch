@@ -12,7 +12,7 @@ import { createPlanProject, writeDayNote } from "./plan-store";
 import { buildSample, isSample, removeSamples } from "./sample";
 import { RULES, findDrive, findLesson, readAnswer } from "./course";
 import { ASK_LEN, ASK_MAX, NOTE_LEN, readAware } from "./aware";
-import { AI_DAILY, aiUsed, intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
+import { LOOK_MARK, AI_DAILY, aiUsed, intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
 import { aiConfigured, secondLook } from "./ai";
 import { findHelper } from "./team";
 import { fmtDate } from "./meta";
@@ -677,6 +677,35 @@ export async function selfCheck(formData: FormData) {
       ? { status: "APPROVED", submissionNote: note, reviewNote: `In place. ${piece.okay}${look}` }
       : { submissionNote: note || existing.submissionNote },
   });
+  // Nobody grades an on-your-own plan, but the owner should see what was made.
+  if (passed) {
+    await notify([parties.adminId], (userId) => ({
+      title: `📥 ${parties.clientName} put “${piece.name}” in place`,
+      body: `On their own. Read what they made and leave a line: ${clip(note.replace(/\n+/g, " · "), 90)}`,
+      href: parties.hrefFor(userId),
+    }));
+  }
+  revalidateAll();
+}
+
+// Mission Control: the owner reads work a member checked themselves and writes
+// back. It never changes whether the piece counts; it adds a person's words.
+export async function lookNote(formData: FormData) {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+  const id = String(formData.get("taskId"));
+  const said = String(formData.get("note") ?? "").trim().slice(0, 800);
+  const task = await db.task.findUnique({ where: { id } });
+  if (!task || !said || !task.submissionNote) return;
+  const { parties } = await requireParticipant(task.projectId);
+  const before = (task.reviewNote ?? "").split(`\n\n${LOOK_MARK}`)[0];
+  await db.task.update({ where: { id }, data: { reviewNote: `${before}\n\n${LOOK_MARK} ${said}`.trim() } });
+  const piece = findPiece(task.pieceKey);
+  await notify([parties.clientUserId], (userId) => ({
+    title: `👀 A note on your work: ${piece?.name ?? task.title}`,
+    body: clip(said.replace(/\n+/g, " · "), 110),
+    href: parties.hrefFor(userId),
+  }));
   revalidateAll();
 }
 

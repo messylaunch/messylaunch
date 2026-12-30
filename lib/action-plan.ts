@@ -251,7 +251,7 @@ function channelStep(source: SourceKey, t: Trade): PlanStep {
   if (source === "know")
     return {
       title: "Open a second door: one room, in person.",
-      how: `Everything you get comes from people who already know you. That's the best kind, and it runs out. Your next ${t.who} are already gathered somewhere: ${t.room}. Go once this month. Don't sell. Ask what people are dealing with.`,
+      how: `Everything you get comes from people who already know you. That's the best kind, and it runs out. Your next ${t.who} are already in a room somewhere. Think: ${t.room}. Go once this month. Don't sell. Ask what people are dealing with.`,
       say: `“What do you do when you need ${t.things?.[0] ?? "this done"}?” Then listen.`,
       mins: 60,
     };
@@ -265,7 +265,7 @@ function channelStep(source: SourceKey, t: Trade): PlanStep {
   if (source === "online")
     return {
       title: "Open a second door: someone who sends you work.",
-      how: `Online brings strangers, and strangers take a lot of convincing. One person who sees your ${t.one} right before you do can send them already trusting you: ${t.feeder}. Take one for coffee.`,
+      how: `Online brings strangers, and strangers take a lot of convincing. Someone sees your ${t.one} right before you do. When they send one, that person already trusts you. Think: ${t.feeder}. Take one for coffee.`,
       say: `“Who's a good customer for you? I'd like to send people your way, and I'd love to be who you call for ${t.label.toLowerCase()}.”`,
       mins: 30,
     };

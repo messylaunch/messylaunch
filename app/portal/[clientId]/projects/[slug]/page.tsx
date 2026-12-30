@@ -59,6 +59,18 @@ export default async function PortalProject({
 
         <PlanView projectId={project.id} state={plan} coach={coach} clientId={clientId} first={first} />
 
+        {/* everything they've made, in one place */}
+        {!plan.needsIntake && (
+          <Link href={`/portal/${clientId}/projects/${slug}/work`} className="card card-hover flex flex-wrap items-center gap-x-4 gap-y-2 p-5">
+            <div className="min-w-0 flex-1">
+              <p className="eyebrow">Your work so far</p>
+              <p className="mt-1 font-display text-xl font-extrabold tracking-tight text-ink">Everything you&apos;ve made, in one place.</p>
+              <p className="mt-1 text-sm text-sub">What you turned in, what was said back, what went out, and your notes. This is your business being built.</p>
+            </div>
+            <span className="btn btn-ghost text-sm">Open →</span>
+          </Link>
+        )}
+
         {/* the builders: tools that work on one part of the business */}
         {!plan.needsIntake && (
           <Link href={`/portal/${clientId}/projects/${slug}/awareness`} className="card card-hover flex flex-wrap items-center gap-x-4 gap-y-2 p-5">

@@ -59,6 +59,11 @@ export type PlanData = Intake & {
 };
 
 // One "done for today" note. `on` is the day (YYYY-MM-DD).
+// On an on-your-own plan the member checks their own work. When the owner reads
+// it and writes back, the note is added under this line, so both sides can
+// tell a person's words from the board's.
+export const LOOK_MARK = "A person looked at this:";
+
 export type DayNote = { on: string; did: string; next: string };
 export const LOG_KEEP = 60;
 
