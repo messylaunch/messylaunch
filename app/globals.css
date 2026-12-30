@@ -1034,3 +1034,141 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
 }
 /* in a card the rocket stays on the pad */
 .swipe-art .clip-art .rise { animation: none; }
+
+/* ── The three questions, drawn ─────────────────────────────────────────── */
+
+/* question one: three doors */
+.doors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  perspective: 900px;
+}
+.door {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.6rem 0.35rem 0.75rem;
+  text-align: center;
+  border-radius: 1.1rem;
+  border: 1.5px solid var(--line);
+  background: color-mix(in oklab, var(--card) 70%, transparent);
+  cursor: pointer;
+  transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.6, 1), border-color 0.2s ease, background-color 0.2s ease;
+  animation: door-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 90ms + 120ms);
+}
+.door:hover,
+.door:focus-visible,
+.door[data-on] {
+  transform: translateY(-5px);
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, var(--card));
+  outline: none;
+}
+.door-art { width: min(100%, 7.2rem); height: auto; overflow: visible; }
+.door-light { fill: color-mix(in oklab, var(--accent2) 85%, var(--scrap)); opacity: 0.18; transition: opacity 0.35s ease; }
+.door-glyph { fill: none; stroke: var(--scrap-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity 0.3s ease 0.08s; }
+.door-leaf { transform-box: fill-box; transform-origin: left center; transition: transform 0.55s cubic-bezier(0.3, 1.2, 0.5, 1); }
+.door-leaf > rect:first-child { fill: var(--scrap); }
+.door-panel { fill: none; stroke: color-mix(in oklab, var(--scrap-ink) 28%, transparent); stroke-width: 2; }
+.door-knob { fill: var(--accent); }
+.door-frame { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; opacity: 0.7; }
+.door-floor { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; opacity: 0.35; }
+.door:hover .door-leaf,
+.door:focus-visible .door-leaf,
+.door[data-on] .door-leaf { transform: perspective(300px) rotateY(-68deg); }
+.door:hover .door-light,
+.door:focus-visible .door-light,
+.door[data-on] .door-light { opacity: 1; }
+.door:hover .door-glyph,
+.door:focus-visible .door-glyph,
+.door[data-on] .door-glyph { opacity: 1; }
+.door-name { margin-top: 0.45rem; font-family: var(--font-bricolage); font-weight: 800; font-size: clamp(0.92rem, 3.7vw, 1.12rem); line-height: 1.1; color: var(--ink); }
+.door-sub { margin-top: 0.25rem; font-size: 0.74rem; line-height: 1.25; color: color-mix(in oklab, var(--ink) 68%, transparent); }
+@keyframes door-in { from { opacity: 0; transform: translateY(26px) rotateX(18deg); } to { opacity: 1; transform: none; } }
+
+/* questions two and three: scraps you pick up or cross off */
+.dig-scraps { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .dig-scraps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dig-scrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0.85rem 1rem 0.9rem;
+  text-align: left;
+  color: var(--scrap-ink);
+  background: var(--scrap);
+  border-radius: 4px 13px 5px 15px / 13px 5px 15px 4px;
+  box-shadow: 0 16px 30px -16px color-mix(in oklab, var(--scrap-ink) 95%, transparent), inset 0 -3px 0 color-mix(in oklab, var(--scrap-ink) 9%, transparent);
+  transform: rotate(var(--r, 0deg));
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.6, 1), box-shadow 0.25s ease, opacity 0.3s ease;
+  animation: scrap-drop 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms + 100ms);
+}
+.dig-scrap:hover,
+.dig-scrap:focus-visible { transform: rotate(0deg) translateY(-4px) scale(1.02); outline: none; box-shadow: 0 22px 34px -16px color-mix(in oklab, var(--scrap-ink) 95%, transparent), 4px 5px 0 0 var(--accent); }
+.dig-scrap-title { display: block; font-family: var(--font-bricolage); font-weight: 800; font-size: clamp(1.05rem, 4.4vw, 1.25rem); line-height: 1.12; }
+.dig-scrap-sub { display: block; margin-top: 0.25rem; font-size: 0.88rem; line-height: 1.25; opacity: 0.72; }
+/* picked: a stamp lands on it, the rest step back */
+.dig-scrap[data-on] { transform: rotate(0deg) scale(1.03); box-shadow: 0 22px 34px -16px color-mix(in oklab, var(--scrap-ink) 95%, transparent), 5px 6px 0 0 var(--accent); }
+.dig-scraps[data-picked] .dig-scrap:not([data-on]) { opacity: 0.35; }
+.dig-scrap[data-on]::after {
+  content: attr(data-stamp);
+  position: absolute;
+  right: 0.5rem;
+  top: -0.7rem;
+  padding: 0.15rem 0.5rem;
+  border: 2.5px solid var(--accent);
+  border-radius: 0.4rem;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--scrap) 88%, transparent);
+  font-family: var(--font-geist-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: rotate(-7deg);
+  animation: stamp-hit 0.32s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+/* "already tried": the line gets crossed out */
+.dig-scrap[data-cross][data-on] .dig-scrap-title { text-decoration: line-through; text-decoration-color: var(--accent); text-decoration-thickness: 3px; }
+@keyframes scrap-drop { from { opacity: 0; transform: translateY(-30px) rotate(calc(var(--r, 0deg) * 4)) scale(0.92); } to { opacity: 1; transform: rotate(var(--r, 0deg)); } }
+@keyframes stamp-hit { from { opacity: 0; transform: rotate(-7deg) scale(2.4); } to { opacity: 1; transform: rotate(-7deg) scale(1); } }
+
+/* the plan being written as they answer */
+.dig-ticket {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 1rem;
+  color: var(--scrap-ink);
+  background: var(--scrap);
+  border-radius: 5px 14px 6px 16px / 14px 5px 16px 6px;
+  box-shadow: 0 18px 34px -20px color-mix(in oklab, var(--scrap-ink) 95%, transparent), 4px 5px 0 0 var(--accent);
+  transform: rotate(-0.6deg);
+  list-style: none;
+  max-width: 34rem;
+}
+.dig-ticket li { padding: 0.5rem 0.65rem 0.55rem; min-width: 0; border-left: 1.5px dashed color-mix(in oklab, var(--scrap-ink) 22%, transparent); }
+.dig-ticket li:first-child { border-left: 0; }
+.dig-ticket-label { display: block; font-family: var(--font-geist-mono); font-size: 0.58rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.6; }
+.dig-ticket-value { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 0.1rem; font-size: 1.08rem; line-height: 1.02; overflow: hidden; border-bottom: 1.5px solid color-mix(in oklab, var(--scrap-ink) 18%, transparent); min-height: 1.5rem; }
+.dig-ticket li[data-done] .dig-ticket-value { animation: write-in 0.6s ease-out backwards; border-bottom-color: transparent; }
+.dig-ticket li[data-now] .dig-ticket-value { border-bottom-color: var(--accent); animation: now-pulse 1.3s ease-in-out infinite; }
+@keyframes write-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes now-pulse { 50% { border-bottom-color: color-mix(in oklab, var(--accent) 25%, transparent); } }
+
+/* building the plan */
+.build { display: flex; flex-direction: column; align-items: flex-start; padding-block: 1.5rem; }
+.build-sheet { width: min(100%, 26rem); padding-bottom: 1.6rem; animation: panel-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.build-line { margin-top: 0.5rem; font-size: 1.45rem; animation: write-in 0.55s ease-out backwards; animation-delay: calc(var(--i, 0) * 420ms + 250ms); border-bottom: 1.5px solid color-mix(in oklab, var(--scrap-ink) 14%, transparent); }
+.build-bar { position: absolute; left: 1.1rem; right: 1.1rem; bottom: 0.7rem; height: 4px; border-radius: 4px; background: var(--accent); transform-origin: left; animation: build-fill 1.9s linear forwards; }
+@keyframes build-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .door, .dig-scrap, .dig-scrap[data-on]::after, .dig-ticket li .dig-ticket-value, .build-sheet, .build-line, .build-bar { animation: none !important; }
+  .door, .door-leaf, .dig-scrap { transition: none; }
+  .build-bar { transform: none; }
+}

@@ -26,6 +26,7 @@ import Link from "next/link";
 import { BusinessPage } from "@/components/page/BusinessPage";
 import { findPiece, type Door, type Part } from "@/lib/board";
 import { DEMO, DEMO_PART, DRIVES, DRIVE_ASK, LINE_MAX, ROAD, STAKES, cleanLine, draftLine, findDrive, readSaved, type Answer, type Profile } from "@/lib/course";
+import { Building, DigTicket, Door as DoorArt } from "./DigArt";
 import { DIG_ASK, DIG_COPY, SOURCES, STALLS, TRIED, buildActionPlan, readDig } from "@/lib/action-plan";
 import type { Caller, KitOffer } from "@/lib/settings";
 import { SITE, findFirstNote, findNote, findTrade, getMove, type Note, type Trade } from "@/lib/site";
@@ -52,13 +53,16 @@ const readStore = () => {
 const NO_CALLER: Caller = { name: "", photoUrl: "", phone: "", bookingUrl: "" };
 
 const DIG_KEYS = ["source", "stall", "tried"] as const;
+const DOOR_KEYS = ["know", "person", "online"] as const;
+const DOOR_SHORT: Record<string, string> = { know: "People who know me", person: "In person", online: "Online", unsure: "Not sure yet" };
+const DIG_TILT = [-1.6, 1.2, 0.8, -1.1, 1.7, -0.7];
 
 const MODE: Record<Step, FieldMode> = {
   pile: "storm",
   ask: "flow",
   trade: "flow",
   move: "rocket",
-  dig: "rocket",
+  dig: "flow",
   ready: "rocket",
   page: "rocket",
   offer: "rocket",
@@ -136,6 +140,7 @@ export function Experience({
   // the dig: where customers come from, where it stalls, what they tried
   const [dig, setDig] = useState<{ source?: string; stall?: string; tried?: string }>({});
   const [digQ, setDigQ] = useState(0);
+  const [building, setBuilding] = useState(false); // the plan being written, just before it shows
   const [prefer, setPrefer] = useState<"call" | "text">("text");
   const [time, setTime] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -180,6 +185,12 @@ export function Experience({
     return d ? buildActionPlan(d) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [starter, first?.id, note?.id, answer, trade?.key, dig.source, dig.stall, dig.tried]);
+  // what's written on the ticket so far
+  const ticket = [
+    { label: "Your door", value: dig.source ? DOOR_SHORT[dig.source] ?? "" : "" },
+    { label: "Stuck at", value: (digPart && STALLS[digPart].find((o) => o.key === dig.stall)?.label) || "" },
+    { label: "Tried", value: TRIED.find((t) => t.key === dig.tried)?.label ?? "" },
+  ];
   const lesson = q > 0 ? DEMO[q - 1] : null;
   const choices = lesson && trade ? (lesson.choices?.(doorName, trade) ?? []) : [];
   const why = findDrive(drive);
@@ -435,10 +446,22 @@ export function Experience({
     burstAt(el);
     engaged();
     setDig((d) => ({ ...d, [DIG_KEYS[digQ]]: key }));
-    if (digQ < 2) {
-      setDigQ(digQ + 1);
-      moved.current = true;
-    } else go("ready");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const at = digQ;
+    // let the door swing or the stamp land before the next one arrives
+    window.setTimeout(
+      () => {
+        if (at < 2) {
+          setDigQ(at + 1);
+          moved.current = true;
+        } else {
+          setBuilding(!still);
+          go("ready");
+          if (!still) window.setTimeout(() => setBuilding(false), 2100);
+        }
+      },
+      still ? 0 : 520,
+    );
   }
 
   function pickDrive(key: string, el: Element) {
@@ -731,7 +754,7 @@ export function Experience({
                         <button
                           type="button"
                           className="scrap"
-                          style={{ "--r": `${TILT[i % TILT.length]}deg`, "--i": i, "--d": DEPTH[i % DEPTH.length] } as React.CSSProperties}
+                          style={{ "--r": `${DIG_TILT[i % DIG_TILT.length]}deg`, "--i": i, "--d": DEPTH[i % DEPTH.length] } as React.CSSProperties}
                           onClick={(e) => pickFirst(n, e.currentTarget)}
                         >
                           {n.text}
@@ -908,30 +931,60 @@ export function Experience({
               <p className="eyebrow">
                 {DIG_COPY.eyebrow} · {DIG_COPY.count(digQ + 1)}
               </p>
-              <div className="mt-2 flex gap-1.5" aria-hidden>
-                {[0, 1, 2].map((d) => (
-                  <span key={d} className={`h-1.5 rounded-full transition-all ${d <= digQ ? "w-10 bg-accent" : "w-5 bg-ink/25"}`} />
-                ))}
-              </div>
-              <h2 ref={headRef} tabIndex={-1} className={`${h2} mt-4 text-[clamp(1.8rem,7.2vw,2.8rem)] leading-[1.03]`}>
+              <h2 ref={headRef} tabIndex={-1} className={`${h2} mt-2 text-[clamp(1.8rem,7.2vw,2.8rem)] leading-[1.03]`}>
                 {digAsk[DIG_KEYS[digQ]].ask}
               </h2>
               <p className="mt-2 max-w-xl text-[0.98rem] leading-snug text-ink/75">{digAsk[DIG_KEYS[digQ]].why}</p>
-              <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
-                {digOptions.map((o) => (
-                  <button key={o.key} type="button" className="opt" data-on={dig[DIG_KEYS[digQ]] === o.key || undefined} onClick={(e) => pickDig(o.key, e.currentTarget)}>
-                    <span>
-                      <span className="block font-semibold">{o.label}</span>
-                      {o.sub && <span className="mt-0.5 block text-sm font-normal opacity-75">{o.sub}</span>}
-                    </span>
+              {/* the plan, being written as they answer */}
+              <DigTicket lines={ticket} at={digQ} />
+
+              {DIG_KEYS[digQ] === "source" ? (
+                <>
+                  <div className="doors mt-6">
+                    {DOOR_KEYS.map((k, i) => (
+                      <button key={k} type="button" className="door" style={{ ["--i" as string]: i }} data-on={dig.source === k || undefined} onClick={(e) => pickDig(k, e.currentTarget)}>
+                        <DoorArt kind={k} />
+                        <span className="door-name">{SOURCES[k].label}</span>
+                        <span className="door-sub">{SOURCES[k].sub}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="scrap-ghost mt-3 !min-h-0 !py-3" data-on={dig.source === "unsure" || undefined} onClick={(e) => pickDig("unsure", e.currentTarget)}>
+                    <span className="font-semibold text-ink">{SOURCES.unsure.label}</span>
+                    <span className="text-sm text-ink/70">{SOURCES.unsure.sub}</span>
                   </button>
-                ))}
-              </div>
+                </>
+              ) : (
+                <div className="dig-scraps mt-6" data-picked={dig[DIG_KEYS[digQ]] ? "" : undefined}>
+                  {digOptions.map((o, i) => (
+                    <button
+                      key={o.key}
+                      type="button"
+                      className="dig-scrap"
+                      style={{ ["--i" as string]: i, ["--r" as string]: `${TILT[i % TILT.length]}deg` }}
+                      data-on={dig[DIG_KEYS[digQ]] === o.key || undefined}
+                      data-cross={DIG_KEYS[digQ] === "tried" && o.key !== "none" ? "" : undefined}
+                      data-stamp={DIG_KEYS[digQ] === "tried" ? (o.key === "none" ? "ok" : "tried it") : "that's it"}
+                      onClick={(e) => pickDig(o.key, e.currentTarget)}
+                    >
+                      <span className="dig-scrap-title">{o.label}</span>
+                      {o.sub && <span className="dig-scrap-sub">{o.sub}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* a breath between the last answer and the plan: their answers written onto the sheet */}
+          {step === "ready" && trade && actionPlan && building && (
+            <div key="building" className="mess-panel">
+              <Building title={DIG_COPY.building} first={`${trade.label} · ${actionPlan.partName}`} lines={ticket.map((t) => t.value).filter(Boolean)} />
             </div>
           )}
 
           {/* the plan is ready: what we heard, where it's stuck, what's inside. Then: where should we send it? */}
-          {step === "ready" && trade && actionPlan && (
+          {step === "ready" && trade && actionPlan && !building && (
             <div key="ready" className="mess-panel">
               {topBar}
               <p className="eyebrow">{DIG_COPY.eyebrow}</p>
