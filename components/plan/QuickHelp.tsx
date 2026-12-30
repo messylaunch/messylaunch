@@ -1,33 +1,72 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { postMessage } from "@/lib/actions";
 import { askHelp, type HelpState } from "@/lib/help";
+import type { Part } from "@/lib/board";
+import { AI_DAILY } from "@/lib/plan";
+import { TEAM } from "@/lib/team";
+import { Face } from "./Team";
 
 // "Stuck?" on a plan. Direction, not answers: the next small steps, one
 // sentence to start from, the call a coach would make, and something to watch.
-export function QuickHelp({ projectId, toCoach, example }: { projectId: string; toCoach: boolean; example: string }) {
+//
+// With an AI key set, the team answers (`team`): four AI helpers, one per part,
+// each labelled AI. `lead` is the one whose part they're on.
+export function QuickHelp({ projectId, toCoach, example, team = false, lead }: { projectId: string; toCoach: boolean; example: string; team?: boolean; lead?: Part }) {
   const [state, action, pending] = useActionState<HelpState, FormData>(askHelp, {});
+  const [who, setWho] = useState<Part>(lead ?? "WORK");
+  const asked = TEAM.find((h) => h.key === who) ?? TEAM[0];
 
   return (
     <section className="card p-5 sm:p-6">
-      <p className="eyebrow">Stuck?</p>
+      <p className="eyebrow">{team ? "Stuck? Ask the team" : "Stuck?"}</p>
       <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-ink">Ask it the way you&apos;d say it.</h2>
-      <p className="mt-1 text-sm text-sub">You get the next small step and something to watch. It points the way. The answer stays yours.</p>
+      <p className="mt-1 text-sm text-sub">
+        {team
+          ? "Four AI helpers, one for each part. They've read your page. They point the way; the answer stays yours, and they can be wrong."
+          : "You get the next small step and something to watch. It points the way. The answer stays yours."}
+      </p>
+
+      {team && (
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Who to ask">
+          {TEAM.map((h) => (
+            <button
+              key={h.key}
+              type="button"
+              aria-pressed={who === h.key}
+              onClick={() => setWho(h.key)}
+              className={`flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition ${
+                who === h.key ? "border-accent bg-accent/10" : "border-line bg-card2/60 hover:border-accent/50"
+              }`}
+            >
+              <Face who={h.key} />
+              <span className="min-w-0">
+                <span className="flex items-baseline gap-1.5">
+                  <span className="font-display text-lg font-extrabold leading-none text-ink">{h.name}</span>
+                  <span className="font-mono text-[0.58rem] uppercase tracking-[0.18em] text-faint">AI</span>
+                </span>
+                <span className="mt-0.5 block text-xs leading-snug text-sub">{h.role}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <form action={action} className="mt-4 flex flex-col gap-2 sm:flex-row">
         <input type="hidden" name="projectId" value={projectId} />
+        {team && <input type="hidden" name="who" value={who} />}
         <input
           name="question"
           required
           minLength={3}
           maxLength={300}
-          placeholder={example}
+          placeholder={team ? `Ask ${asked.name}: ${asked.asks.toLowerCase()}` : example}
           aria-label="What are you stuck on?"
           className="input !py-3 !text-base"
         />
         <button className="btn btn-primary shrink-0 justify-center disabled:opacity-60" disabled={pending}>
-          {pending ? "Looking…" : "Point me"}
+          {pending ? "Looking…" : team ? `Ask ${asked.name}` : "Point me"}
         </button>
       </form>
 
@@ -41,9 +80,15 @@ export function QuickHelp({ projectId, toCoach, example }: { projectId: string; 
         <div className="mt-5 space-y-4" aria-live="polite">
           {state.direction && (
             <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4">
-              <p className="font-mono text-[0.62rem] uppercase tracking-[0.2em] text-accent">Direction</p>
+              <p className="font-mono text-[0.62rem] uppercase tracking-[0.2em] text-accent">{state.by ? `${state.by} · AI helper` : "Direction"}</p>
               <p className="mt-1.5 whitespace-pre-line text-[0.98rem] leading-relaxed text-ink">{state.direction}</p>
             </div>
+          )}
+
+          {state.capped && (
+            <p className="text-sm text-sub">
+              The team has answered {AI_DAILY} times today, so they&apos;re resting until tomorrow. The board still answers below.
+            </p>
           )}
 
           {state.plays?.map((p) => (

@@ -61,10 +61,11 @@ Never write the finished thing for them (no complete bios, posts, scripts or pri
 
 Under 120 words. Plain words, short sentences, no headings, no lists longer than three items.`;
 
-export async function coachDirection(question: string, context: string): Promise<string | null> {
+// One short reply from whichever provider is configured. Null when there is no
+// key, the call fails, or the model declines: callers always have a fallback.
+async function shortReply(system: string, user: string): Promise<string | null> {
   const provider = aiProvider();
   if (!provider) return null;
-  const user = `${context}\n\nTheir question: ${question}`;
   try {
     if (provider === "deepseek") {
       const deepseek = new OpenAI({ baseURL: "https://api.deepseek.com/v1", apiKey: process.env.DEEPSEEK_API_KEY!, timeout: 12_000, maxRetries: 0 });
@@ -72,7 +73,7 @@ export async function coachDirection(question: string, context: string): Promise
         model: aiProviderModel(),
         max_tokens: 400,
         messages: [
-          { role: "system", content: DIRECTION_SYSTEM },
+          { role: "system", content: system },
           { role: "user", content: user },
         ],
       });
@@ -81,7 +82,7 @@ export async function coachDirection(question: string, context: string): Promise
     const anthropic = new Anthropic();
     const res = await anthropic.messages.create(
       // room for the model's own thinking as well as the short reply
-      { model: aiProviderModel(), max_tokens: 2000, system: DIRECTION_SYSTEM, messages: [{ role: "user", content: user }] },
+      { model: aiProviderModel(), max_tokens: 2000, system, messages: [{ role: "user", content: user }] },
       { timeout: 12_000, maxRetries: 0 }
     );
     if (res.stop_reason === "refusal") return null;
@@ -92,9 +93,26 @@ export async function coachDirection(question: string, context: string): Promise
       .trim();
     return out || null;
   } catch (e) {
-    console.warn("[quick help] AI direction unavailable", e);
+    console.warn("[quick help] AI reply unavailable", e);
     return null;
   }
+}
+
+// `corner` is the helper answering (lib/team.ts): what they look after.
+export async function coachDirection(question: string, context: string, corner?: string): Promise<string | null> {
+  return shortReply(corner ? `${DIRECTION_SYSTEM}\n\nYour corner of the business: ${corner}` : DIRECTION_SYSTEM, `${context}\n\nTheir question: ${question}`);
+}
+
+// ---- A second look at what someone on their own turned in ----
+
+const LOOK_SYSTEM = `You are one of the AI helpers inside Messy Launch, a program that builds the business side of a small business one piece a week. An owner working on their own has just turned in this week's piece and checked it against the list themselves. Give it a second look.
+
+Reply in two or three short sentences: first what is strong in what they turned in (be specific to their words), then the one thing you would tighten next, as a suggestion. If what they turned in doesn't show the piece is actually in place, say plainly what's missing.
+
+Never rewrite it for them. Never promise income, customers or results. Plain words. Under 70 words. No headings or lists.`;
+
+export async function secondLook(context: string, corner?: string): Promise<string | null> {
+  return shortReply(corner ? `${LOOK_SYSTEM}\n\nYour corner of the business: ${corner}` : LOOK_SYSTEM, context);
 }
 
 // ---- Constants ----

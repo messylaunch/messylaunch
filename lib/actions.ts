@@ -11,7 +11,9 @@ import { ALL_KEYS, LAUNCH, PART_NAME, findPiece, launchReady, tradeOrOther } fro
 import { createPlanProject } from "./plan-store";
 import { buildSample, isSample, removeSamples } from "./sample";
 import { RULES, findDrive, findLesson, readAnswer } from "./course";
-import { LOG_KEEP, intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
+import { AI_DAILY, LOG_KEEP, aiUsed, intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
+import { aiConfigured, secondLook } from "./ai";
+import { findHelper } from "./team";
 import { fmtDate } from "./meta";
 
 function revalidateAll() {
@@ -590,10 +592,27 @@ export async function selfCheck(formData: FormData) {
   // in place only once it has left their phone, there's something to show for
   // it, and it holds up against the piece's own list
   const passed = !!note && formData.get("left") === "yes" && ticks >= piece.check.length;
+  // With an AI key set, the helper for this part takes a second look at what
+  // they turned in. It adds a few lines to the note; it never blocks the week.
+  let look = "";
+  if (passed) {
+    const today = new Date().toISOString().slice(0, 10);
+    const helper = findHelper(piece.part);
+    if (aiConfigured() && aiUsed(plan, today) < AI_DAILY) {
+      const said = await secondLook(
+        [`Kind of work: ${tradeOrOther(plan.trade).label}.`, `This week's piece: ${piece.name}. It's in place when: ${piece.done}`, `What a coach would check: ${piece.check.join(" ")}`, `What they turned in: ${note}`].join("\n"),
+        helper?.corner
+      );
+      if (said) {
+        look = `\n\n${helper?.name ?? "The team"} (AI) had a second look: ${said}`;
+        await db.project.update({ where: { id: existing.projectId }, data: { plan: { ...plan, ai: { on: today, n: aiUsed(plan, today) + 1 } } } }).catch(() => {});
+      }
+    }
+  }
   await db.task.update({
     where: { id },
     data: passed
-      ? { status: "APPROVED", submissionNote: note, reviewNote: `In place. ${piece.okay}` }
+      ? { status: "APPROVED", submissionNote: note, reviewNote: `In place. ${piece.okay}${look}` }
       : { submissionNote: note || existing.submissionNote },
   });
   revalidateAll();

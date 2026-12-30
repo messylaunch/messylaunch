@@ -16,6 +16,7 @@ import { Intake } from "./Intake";
 import { LessonRun } from "./LessonRun";
 import { QuickHelp } from "./QuickHelp";
 import { DayLog } from "./DayLog";
+import { aiConfigured } from "@/lib/ai";
 import { ScrollHere } from "./ScrollHere";
 import { StartCard } from "./StartCard";
 
@@ -145,6 +146,8 @@ export function PlanView({ projectId, state, coach, clientId, first }: Shared & 
       {!state.needsIntake && (
         <QuickHelp
           projectId={projectId}
+          team={aiConfigured()}
+          lead={state.current?.piece.part ?? (part || undefined)}
           toCoach={!coach && !solo}
           example={state.current ? `e.g. ${state.current.piece.blank(state.trade)}` : "e.g. I don't know which one to pick"}
         />

@@ -50,6 +50,7 @@ export type PlanData = Intake & {
   nudge: string | null; // how to remind them (RULES.nudge)
   nudgedOn: string | null; // the last day a reminder went out (YYYY-MM-DD), so it's once a day at most
   log: DayNote[]; // "done for today": what they did and what's next, newest last
+  ai: { on: string; n: number } | null; // AI replies used on a given day (YYYY-MM-DD), for the daily cap
   startedAt: string;
   intakeAt: string | null; // null until they've told us where things stand
 };
@@ -57,6 +58,11 @@ export type PlanData = Intake & {
 // One "done for today" note. `on` is the day (YYYY-MM-DD).
 export type DayNote = { on: string; did: string; next: string };
 export const LOG_KEEP = 60;
+
+// The AI team answers this many times a day per plan. Past it, the board still
+// answers; the helpers are back the next day. Keeps a cheap plan cheap to run.
+export const AI_DAILY = 12;
+export const aiUsed = (plan: PlanData, today: string) => (plan.ai?.on === today ? plan.ai.n : 0);
 
 export const MAP_KEY = "map"; // the "start here" section
 
@@ -93,6 +99,7 @@ export function newPlan(mode: PlanMode, trade: string | null | undefined): PlanD
     nudge: null,
     nudgedOn: null,
     log: [],
+    ai: null,
     startedAt: new Date().toISOString(),
     intakeAt: null,
   };
@@ -125,6 +132,7 @@ export function readPlan(json: unknown): PlanData | null {
       })
       .filter((n: DayNote) => /^\d{4}-\d{2}-\d{2}$/.test(n.on) && (n.did || n.next))
       .slice(-LOG_KEEP),
+    ai: j.ai && typeof j.ai === "object" && /^\d{4}-\d{2}-\d{2}$/.test(text((j.ai as Record<string, unknown>).on, 10)) ? { on: text((j.ai as Record<string, unknown>).on, 10), n: clampInt((j.ai as Record<string, unknown>).n, 0, 999) ?? 0 } : null,
     loud: LOUD.some((l) => l.key === j.loud) ? (j.loud as string) : undefined,
     loudest: PARTS.includes(j.loudest as Part) ? (j.loudest as Part) : null,
     found: FOUND.includes(j.found as string) ? (j.found as string) : undefined,

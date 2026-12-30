@@ -9,11 +9,13 @@
 
 import { redirect } from "next/navigation";
 import { getSessionUser } from "./auth";
-import { coachDirection } from "./ai";
+import { aiConfigured, coachDirection } from "./ai";
 import { helpFor, youtubeSearchUrl, type Play } from "./board";
 import { db } from "./db";
 import { projectParties } from "./notify";
-import { planState } from "./plan";
+import { AI_DAILY, aiUsed, planState } from "./plan";
+import { findDrive, findLesson } from "./course";
+import { findHelper } from "./team";
 
 export type HelpVideo = { title: string; by: string; url: string };
 export type HelpState = {
@@ -22,6 +24,8 @@ export type HelpState = {
   searches?: { label: string; url: string }[];
   videos?: HelpVideo[];
   direction?: string | null;
+  by?: string; // the AI helper who wrote the direction (lib/team.ts)
+  capped?: boolean; // the team has answered its share for today
   error?: string;
 };
 
@@ -76,20 +80,38 @@ export async function askHelp(_prev: HelpState, formData: FormData): Promise<Hel
   const current = state.current?.piece ?? null;
   const help = helpFor(asked, state.trade.key, current?.key);
 
+  // the helper they picked, or the one whose part they're on
+  const helper = findHelper(String(formData.get("who") ?? "")) ?? findHelper(current?.part ?? state.stage);
+  const today = new Date().toISOString().slice(0, 10);
+  const capped = aiConfigured() && aiUsed(state.plan, today) >= AI_DAILY;
+  // what they've written on their page so far, so the answer is about their business
+  const page = Object.entries(state.plan.profile)
+    .map(([key, a]) => `${findLesson(key)?.label ?? key}: ${a.t}`)
+    .join("; ");
+  const why = findDrive(state.plan.drive);
+
   const [videos, direction] = await Promise.all([
     findVideos(help.searches[0] ?? asked),
-    coachDirection(
+    capped ? null : coachDirection(
       asked,
       [
         `Kind of work: ${state.trade.label}. They call the people who pay them “${state.trade.who}”.`,
         current ? `This week's piece: ${current.name}. It's in place when: ${current.done}` : "They are between pieces, choosing the next one.",
         current ? `This week's move: ${current.move(state.trade).body}` : "",
         `Pieces in place so far: ${state.count} of ${state.total}.`,
+        page ? `Their page so far: ${page}.` : "",
+        why ? `What they want from this: ${why.short}.` : "",
       ]
         .filter(Boolean)
-        .join("\n")
+        .join("\n"),
+      helper?.corner
     ),
   ]);
+
+  // count it against today's share
+  if (direction && project) {
+    await db.project.update({ where: { id: project.id }, data: { plan: { ...state.plan, ai: { on: today, n: aiUsed(state.plan, today) + 1 } } } }).catch(() => {});
+  }
 
   return {
     asked,
@@ -97,5 +119,7 @@ export async function askHelp(_prev: HelpState, formData: FormData): Promise<Hel
     searches: help.searches.map((q) => ({ label: q, url: youtubeSearchUrl(q) })),
     videos,
     direction,
+    by: direction ? helper?.name : undefined,
+    capped,
   };
 }
