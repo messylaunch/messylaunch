@@ -441,8 +441,13 @@ export async function beginPlan(formData: FormData) {
   const nudge = RULES.nudge.choices.find((c) => c.key === one("nudge"));
   if (!drive || !day) return; // both are asked for; the form holds the button until they're tapped
 
+  // someone who paid before telling the site their kind of work says it here
+  const trade = findTrade(one("trade"));
+  if (trade) await db.business.update({ where: { id: project.businessId }, data: { trade: trade.key } });
+
   const plan = {
     ...current,
+    ...(trade ? { trade: trade.key } : {}),
     drive: drive.key,
     door: one("paid") === "no" ? ("starting" as const) : one("paid") === "yes" ? ("running" as const) : current.door,
     day: day.key,

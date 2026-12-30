@@ -18,12 +18,14 @@ export function StartCard({
   door,
   coach,
   first,
+  askWork = false,
 }: {
   projectId: string;
   drive: string | null;
   door: Door;
   coach: boolean;
   first: string;
+  askWork?: boolean; // the plan doesn't know their kind of work yet (they paid before telling the site)
 }) {
   const [d, setD] = useState(drive ?? "");
   const [paid, setPaid] = useState(door === "starting" ? "no" : "yes");
@@ -33,6 +35,20 @@ export function StartCard({
 
   return (
     <form action={beginPlan} className="card space-y-8 !border-accent/50 p-5 sm:p-7">
+      {askWork && (
+        <label className="block">
+          <span className={label}>{coach ? "Their kind of work" : "First: what's the work?"}</span>
+          <select name="trade" defaultValue="" className="input mt-2 max-w-md">
+            <option value="">Pick the closest</option>
+            {SITE.trades.map((x) => (
+              <option key={x.key} value={x.key}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1.5 block text-sm text-sub">Every question and every move gets written for it.</span>
+        </label>
+      )}
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="drive" value={d} />
       <input type="hidden" name="paid" value={paid} />

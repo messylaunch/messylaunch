@@ -4,7 +4,7 @@
 // same place every other form does (/api/leads), marked as "says they paid",
 // so the owner can match it to the payment and send a login link.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { SITE } from "@/lib/site";
 import { currentTag, track } from "@/lib/track";
@@ -22,8 +22,57 @@ function keptPage(trade: string): { page?: unknown; door?: string } {
   }
 }
 
-export function KitThanks({ replyName }: { replyName: string }) {
+// What this browser kept from the site, whatever the kind of work.
+function keptAny(): { trade?: string; page?: unknown; door?: string } {
+  try {
+    const j = JSON.parse(window.localStorage.getItem("ml:page") ?? "null") as Record<string, unknown> | null;
+    if (!j || typeof j.trade !== "string") return {};
+    return { trade: j.trade, page: { drive: j.drive, profile: j.profile }, door: j.door === "first" ? "first" : "main" };
+  } catch {
+    return {};
+  }
+}
+
+// `session` is the checkout id the payment link hands back. When there is one
+// (and the owner's payment key is set), the payment is checked on the spot and
+// they go straight to their plan. Anything unsure falls back to the form.
+export function KitThanks({ replyName, session = "" }: { replyName: string; session?: string }) {
   const t = SITE.kit.thanks;
+  const [door, setDoor] = useState<"checking" | "opening" | "have" | "form">(session ? "checking" : "form");
+  const [unsure, setUnsure] = useState(false);
+  useEffect(() => {
+    if (!session) return;
+    let gone = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/kit/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session, ...keptAny(), tag: currentTag() }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { ok?: boolean; href?: string; reason?: string };
+        if (gone) return;
+        if (json.ok && json.href) {
+          track("sent", "kit");
+          setDoor("opening");
+          window.location.assign(json.href);
+        } else if (json.reason === "have") {
+          setDoor("have");
+        } else {
+          setUnsure(true);
+          setDoor("form");
+        }
+      } catch {
+        if (gone) return;
+        setUnsure(true);
+        setDoor("form");
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [session]);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
@@ -68,10 +117,29 @@ export function KitThanks({ replyName }: { replyName: string }) {
     );
   }
 
+  if (door === "checking" || door === "opening") {
+    return (
+      <div role="status" aria-live="polite">
+        <h1 className="font-display text-[clamp(2.4rem,9vw,4rem)] font-extrabold leading-[0.98] tracking-tight text-ink">{door === "opening" ? t.opening : t.checking}</h1>
+      </div>
+    );
+  }
+  if (door === "have") {
+    return (
+      <div role="status">
+        <h1 className="font-display text-[clamp(2.4rem,9vw,4rem)] font-extrabold leading-[0.98] tracking-tight text-ink">{t.have}</h1>
+        <p className="mt-4 max-w-xl text-xl text-sub">{t.haveLine}</p>
+        <Link href="/login" className="btn btn-primary btn-big mt-6 justify-center">
+          {t.haveCta} <span aria-hidden>→</span>
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={submit} noValidate>
       <h1 className="font-display text-[clamp(2.4rem,9vw,4rem)] font-extrabold leading-[0.98] tracking-tight text-ink">{t.title}</h1>
-      <p className="mt-4 max-w-xl text-xl text-sub">{t.sub}</p>
+      <p className="mt-4 max-w-xl text-xl text-sub">{unsure ? t.unsure : t.sub}</p>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
         <label className="block">

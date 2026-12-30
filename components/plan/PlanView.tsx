@@ -104,7 +104,7 @@ export function PlanView({ projectId, state, coach, clientId, first }: Shared & 
 
       {/* what's happening now */}
       {state.needsIntake ? (
-        <StartCard projectId={projectId} drive={plan.drive} door={plan.door} coach={coach} first={first} />
+        <StartCard projectId={projectId} drive={plan.drive} door={plan.door} coach={coach} first={first} askWork={plan.trade === "other"} />
       ) : state.current ? (
         <ThisWeek {...shared} w={state.current} solo={solo} clientId={clientId} />
       ) : part && state.lessonsLeft > 0 ? (

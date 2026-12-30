@@ -514,6 +514,7 @@ export const SITE = {
       yearly: "One payment a year. Go at your own pace.",
       refund: (days: number) => `Not for you? Tell us inside ${days} days and you get it all back.`,
       after: `After you pay, you tell us your name and number and we text you your login. Within ${CALL.replyWithin}, usually much sooner.`,
+      afterAuto: "After you pay, you land straight in your plan. No waiting on anyone.",
       talk: "Rather talk to a person first?",
       talkCta: "Free call",
     },
@@ -555,6 +556,13 @@ export const SITE = {
     // after paying: where to send the login
     thanks: {
       meta: { title: "You're in · MessyLaunch" },
+      // when the payment can be checked on the spot (lib/pay.ts)
+      checking: "Checking your payment…",
+      opening: "You're in. Opening your plan…",
+      have: "There's already an account with that email.",
+      haveLine: "Your payment is noted on it. Sign in with that email to get to your plan.",
+      haveCta: "Sign in",
+      unsure: "We couldn't check the payment by ourselves just now. Leave your details and we'll get you in.",
       title: "You're in.",
       sub: `One more thing: where do we send your login? We text it to you within ${CALL.replyWithin}, usually much sooner.`,
       email: "Email",

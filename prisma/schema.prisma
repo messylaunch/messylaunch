@@ -31,10 +31,16 @@ model Client {
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   phone  String?
   notes  String? // private admin notes about where this client is in their journey
+  // Set when a payment made this account (lib/pay.ts): the checkout it came
+  // from, and when a yearly member's paid year ends (null for one payment).
+  payRef      String?
+  paidThrough DateTime?
 
   businesses     Business[]
   enrollments    Enrollment[]
   lessonProgress LessonProgress[]
+
+  @@index([payRef])
 }
 
 // ---------- Niches & Businesses (also the front-end portfolio) ----------

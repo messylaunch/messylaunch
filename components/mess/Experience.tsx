@@ -946,7 +946,7 @@ export function Experience({
               <p className="mt-3 text-[0.98rem] font-medium text-ink/85">{offer.yearly ? SITE.kit.open.yearly : SITE.kit.open.once}</p>
               {offer.note && <p className="mt-1 text-[0.98rem] text-ink/80">{offer.note}</p>}
               {offer.refundDays > 0 && <p className="mt-1 text-[0.98rem] text-ink/80">{SITE.kit.open.refund(offer.refundDays)}</p>}
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink/70">{SITE.kit.open.after}</p>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink/70">{offer.auto ? SITE.kit.open.afterAuto : SITE.kit.open.after}</p>
               <p className="mt-6 text-[0.95rem] text-ink/75">
                 {SITE.kit.open.talk}{" "}
                 <Link href="/start" className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent">

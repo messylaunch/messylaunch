@@ -3,6 +3,7 @@ import { PhotoField } from "@/components/admin/PhotoField";
 import { getSettings, getSettingRaw, callerOf } from "@/lib/settings";
 import { saveCaller, saveLinks, saveOffer } from "@/lib/settings-actions";
 import { CALL, OFFER } from "@/lib/site";
+import { payConfigured } from "@/lib/pay";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +117,20 @@ export default async function SettingsPage({
               the plan&apos;s page
             </Link>{" "}
             takes a phone number and says it isn&apos;t open yet. Open it and the same page shows the price and a Buy button.
+          </p>
+          <p className={`mt-3 rounded-xl border px-4 py-3 text-sm ${payConfigured() ? "border-ok/40 bg-ok/10 text-ink" : "border-line bg-card2 text-sub"}`}>
+            {payConfigured() ? (
+              <>
+                <strong>Paying opens the door: on.</strong> Someone who pays through your link is checked on the spot and lands in their plan. Your payment
+                link&apos;s after-payment page must be <code className="break-all">messylaunch.com/kit/thanks?session_id=&#123;CHECKOUT_SESSION_ID&#125;</code>.
+              </>
+            ) : (
+              <>
+                <strong>Paying opens the door: off.</strong> For now, people who pay leave their details and you let them in from Call requests. To make it
+                automatic, a Stripe key has to be added to the site&apos;s hosting settings (ask for &ldquo;STRIPE_SECRET_KEY&rdquo;), and the payment link&apos;s
+                after-payment page set to <code className="break-all">messylaunch.com/kit/thanks?session_id=&#123;CHECKOUT_SESSION_ID&#125;</code>.
+              </>
+            )}
           </p>
         </div>
         <div className="grid gap-5 sm:grid-cols-2">

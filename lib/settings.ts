@@ -6,6 +6,7 @@
 // back to "nothing set" if the table isn't there yet, so a public page can
 // never fail because of a setting.
 
+import { payConfigured } from "./pay";
 import { cache } from "react";
 import { db } from "./db";
 import { CALL, OFFER } from "./site";
@@ -46,7 +47,7 @@ const EMPTY: Settings = {
   publicPhone: CALL.phone,
   bookingUrl: CALL.bookingUrl,
   videoUrl: "",
-  kit: { open: false, price: OFFER.solo.price, payUrl: "", refundDays: 0, yearly: false, note: "" },
+  kit: { open: false, price: OFFER.solo.price, payUrl: "", refundDays: 0, yearly: false, note: "", auto: false },
   coachPrice: OFFER.coach.price,
   callsOpenUntil: null,
 };
@@ -93,7 +94,7 @@ export const getSettings = cache(async (): Promise<Settings> => {
     bookingUrl: httpsUrl(v("bookingUrl")) || EMPTY.bookingUrl,
     videoUrl: httpsUrl(v("videoUrl")),
     // open only when there is a price to show AND somewhere to pay
-    kit: { open: v("kitOpen") === "1" && !!price && !!payUrl, price, payUrl, refundDays: refund > 0 && refund <= 365 ? refund : 0, yearly, note: v("kitNote") },
+    kit: { open: v("kitOpen") === "1" && !!price && !!payUrl, price, payUrl, refundDays: refund > 0 && refund <= 365 ? refund : 0, yearly, note: v("kitNote"), auto: payConfigured() },
     coachPrice: v("coachPrice") || EMPTY.coachPrice,
     callsOpenUntil: until && !Number.isNaN(until.getTime()) ? until : null,
   };
@@ -130,6 +131,7 @@ export function callerOf(s: Settings): Caller {
 }
 
 // yearly: the price renews once a year. note: one line the owner typed, shown under the price as written.
-export type KitOffer = { open: boolean; price: string; payUrl: string; refundDays: number; yearly: boolean; note: string };
+// auto: a payment can be checked on the spot, so paying lets them straight in (lib/pay.ts).
+export type KitOffer = { open: boolean; price: string; payUrl: string; refundDays: number; yearly: boolean; note: string; auto: boolean };
 
 export const callsOpen = (s: Settings, now = Date.now()) => !!s.callsOpenUntil && s.callsOpenUntil.getTime() > now;

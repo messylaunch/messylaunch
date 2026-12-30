@@ -45,6 +45,7 @@ export default async function ClientDetail({
             <p className="text-sm text-faint">
               {client.user.email}
               {client.phone ? ` · ${client.phone}` : ""}
+              {client.payRef ? ` · paid on the site${client.paidThrough ? `, through ${fmtDate(client.paidThrough)}` : " (one payment)"}` : ""}
             </p>
           </div>
         </div>
