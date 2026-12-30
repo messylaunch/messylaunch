@@ -4,7 +4,7 @@ import { Ways } from "@/components/board/Ways";
 import { TalkNow } from "@/components/call/TalkNow";
 import { Experience } from "@/components/mess/Experience";
 import { Tear } from "@/components/mess/Tear";
-import { ExampleFold, HowItGoes } from "@/components/site/HowItGoes";
+import { ExampleFold, HowItGoes, SwipeThrough } from "@/components/site/HowItGoes";
 import { SiteNav, SiteFooter } from "@/components/SiteNav";
 import { EXAMPLES, viewExample } from "@/lib/board";
 import { callerOf, getSettings } from "@/lib/settings";
@@ -42,7 +42,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         {/* how it goes: one short clip, three steps, two roads */}
         <section id="how" className="scroll-mt-4 border-b border-line bg-paper">
           <div className={section}>
-            <HowItGoes />
+            <SwipeThrough />
+            <div className="mt-16 sm:mt-24">
+              <HowItGoes />
+            </div>
           </div>
         </section>
 

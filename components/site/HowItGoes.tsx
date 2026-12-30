@@ -1,4 +1,5 @@
 import { Clip } from "@/components/clips/Clip";
+import { ClipArt } from "@/components/clips/art";
 import { CLIPS } from "@/lib/clips";
 import { ROAD } from "@/lib/course";
 import { SITE } from "@/lib/site";
@@ -37,6 +38,42 @@ export function HowItGoes() {
           <p className="mt-4 text-sm leading-relaxed text-sub">{ROAD.fine}</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Messy Launch in five cards, picture first. Swipe on a phone, scroll or tab on
+// a desk. Plain CSS scroll-snap: nothing to load, nothing to break.
+export function SwipeThrough() {
+  const { cards } = SITE.swipe;
+  return (
+    <div>
+      <p className="eyebrow">{SITE.swipe.eyebrow}</p>
+      <h2 className="mt-3 max-w-3xl font-display text-[clamp(2rem,7.4vw,3.7rem)] font-extrabold leading-[1.02] tracking-tight text-ink">{SITE.swipe.title}</h2>
+      <ol className="swipe mt-8" aria-label={SITE.swipe.title}>
+        {cards.map((c, i) => (
+          <li key={c.title} className="swipe-card card" tabIndex={0}>
+            <div className="swipe-art">
+              <ClipArt art={c.art} />
+            </div>
+            <p className="mt-4 font-mono text-xs font-semibold text-accent">
+              {i + 1} / {cards.length}
+            </p>
+            <p className="mt-1 font-display text-[1.55rem] font-extrabold leading-[1.08] tracking-tight text-ink">{c.title}</p>
+            <p className="mt-2 leading-relaxed text-sub">{c.line}</p>
+            {"parts" in c && c.parts && (
+              <ul className="mt-3 flex flex-wrap gap-1.5">
+                {c.parts.map((part) => (
+                  <li key={part} className="chip">
+                    {part}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-sm text-faint sm:hidden">{SITE.swipe.hint}</p>
     </div>
   );
 }

@@ -446,6 +446,20 @@ export const SITE = {
     },
   },
 
+  // Messy Launch in five cards, under the stage. One idea a card, picture first.
+  swipe: {
+    eyebrow: "What this is",
+    title: "Messy Launch, in five cards.",
+    hint: "Swipe →",
+    cards: [
+      { art: "pile", title: "You're good at the work.", line: "The business around it is the messy part. Everybody's is. That's normal, and it's fixable." },
+      { art: "rocket", title: "A business runs on four things.", line: "You have the first. We build the other three backwards from it.", parts: ["The work", "Money", "Meetings", "Awareness"] },
+      { art: "roads", title: "One of them is leaking.", line: "That's where the money and the hours go. We find yours first, so you're not fixing the wrong thing." },
+      { art: "tap", title: "A short lesson. One small thing.", line: "You learn one idea, in your kind of work. You do one thing with it. Then the next. No rabbit holes." },
+      { art: "page", title: "You end with it built.", line: "Your business on one page, and each piece in place. At your own pace, on your own or with a coach." },
+    ] as { art: "pile" | "rocket" | "roads" | "tap" | "page"; title: string; line: string; parts?: string[] }[],
+  },
+
   // The taste: the first five minutes of the course, free. A one-minute lesson
   // said the way the owner would say it to one person, then the one small
   // thing, then "did you do it?". One idea, one example from their work, one

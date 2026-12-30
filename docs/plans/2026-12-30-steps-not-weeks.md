@@ -138,3 +138,19 @@ A visitor with customers on a phone. A visitor not paid yet. A member on their o
 4. **Videos**: one short recording per step when phase 6 is in. Drawn clips stand in until then.
 5. **An AI key** in Vercel: the awareness builder is much better with it.
 6. Whether the pace line ("most people take about six weeks") is true enough to print.
+
+
+## Where it stands (end of 2026-12-30)
+
+Built and live: the taste as a one-minute lesson; a ready text and call openers on every lead; the swipe-through (five cards); the awareness builder (first version: questions → ideas → picks → four ways out → “it went out”); the agreed goal shown on a coached member's desk; the library (`/words`); youth sports & game film as a kind of work (make one from “See what a member sees”).
+
+Still to do, in order:
+
+1. **Teaching voice in the lessons inside the plan** (`lib/course.ts`, the `why` lines in `lib/board.ts`): one idea, one example from their work, one thing to do. The front-page lessons (`SITE.taste.lesson`) are the pattern.
+2. **Follow-up messages the site sends itself.** Needs the Resend sending domain verified and an email asked for at sign-up. Until then the owner sends the ready text from the lead card.
+3. **Avatar walk-throughs (Higgsfield).** Needs a quote and the owner's yes before any credits are spent, and a script per clip. The drawn clips stay as the fallback.
+4. **The workspace**: one track per step (`Learn → Answer → Pick → Do → Show → In place`), tabs for Today / Steps / My page / Builders / Library / Help. The awareness builder and the library are the first two tenants.
+5. **The owner's course builder**: lessons, exercises, a quiz, extras per person, and a call sheet per coaching call.
+6. **The guarantee in words**: the agreed goal is stored and shown; the promise itself (what counts as doing the steps, the refund) is the owner's to write in Settings. Never in code.
+7. **Why they came** (`plan.why` + a line check on every new play: does this make money or give time back?), **Messy Launch as its own client**, **the memoir in Mission Control** (waits on where the memoir lives: it can't go in this public repository).
+8. The awareness builder, next round: AI-written drafts when a key is set (labelled AI), and a count of what went out on the desk.
