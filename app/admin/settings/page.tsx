@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PhotoField } from "@/components/admin/PhotoField";
 import { getSettings, getSettingRaw, callerOf } from "@/lib/settings";
-import { saveCaller, saveLinks, saveOffer } from "@/lib/settings-actions";
+import { saveCaller, saveConnector, saveLinks, saveOffer } from "@/lib/settings-actions";
 import { CALL, OFFER } from "@/lib/site";
 import { payConfigured } from "@/lib/pay";
 
@@ -184,6 +184,27 @@ export default async function SettingsPage({
           </span>
           <input name="coachPrice" maxLength={40} defaultValue={s.coachPrice} autoComplete="off" className="input" placeholder="$2,000 for 8 weeks" />
           <p className={hint}>Shown on the “with a coach” card. Empty keeps the price for the call.</p>
+        </label>
+        <button className="btn btn-primary">Save</button>
+      </form>
+
+      {/* the Claude connector */}
+      <form id="connector" action={saveConnector} className="card mt-6 scroll-mt-6 space-y-4 p-6">
+        <div>
+          <h2 className="font-display text-xl font-bold text-ink">Their plan inside Claude</h2>
+          <p className="mt-1 text-sm text-sub">
+            A member with their own Claude account can connect their plan to it. Then they can ask Claude &ldquo;what&apos;s my next step?&rdquo; and tell it
+            what they did today, and it lands in their plan. Claude can read their plan and write the daily note. Nothing else.
+          </p>
+        </div>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" name="connectorOpen" value="1" defaultChecked={s.connector} className="mt-1 h-5 w-5 accent-[var(--accent)]" />
+          <span>
+            <span className="font-semibold text-ink">Show &ldquo;Use it inside Claude&rdquo; to members</span>
+            <span className={hint}>
+              Try it yourself first: make a sample client on the dashboard, open its plan, and the card is at the bottom whether this is on or not.
+            </span>
+          </span>
         </label>
         <button className="btn btn-primary">Save</button>
       </form>

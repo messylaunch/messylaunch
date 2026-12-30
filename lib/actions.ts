@@ -8,10 +8,10 @@ import { INVITE_TOKEN_DAYS, appBaseUrl, getSessionUser, hashToken, newRawToken }
 import { sendLoginEmail } from "./mail";
 import { findTrade } from "./site";
 import { ALL_KEYS, LAUNCH, PART_NAME, findPiece, launchReady, tradeOrOther } from "./board";
-import { createPlanProject } from "./plan-store";
+import { createPlanProject, writeDayNote } from "./plan-store";
 import { buildSample, isSample, removeSamples } from "./sample";
 import { RULES, findDrive, findLesson, readAnswer } from "./course";
-import { AI_DAILY, LOG_KEEP, aiUsed, intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
+import { AI_DAILY, aiUsed, intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
 import { aiConfigured, secondLook } from "./ai";
 import { findHelper } from "./team";
 import { fmtDate } from "./meta";
@@ -732,15 +732,10 @@ export async function logDay(formData: FormData) {
   const plan = readPlan(parties.project.plan);
   if (!plan || !plan.intakeAt) return;
 
-  const line = (name: string) => String(formData.get(name) ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-  const did = line("did");
-  const next = line("next");
-  if (!did && !next) return;
-  const on = new Date().toISOString().slice(0, 10);
-  const log = [...plan.log.filter((n) => n.on !== on), { on, did, next }].slice(-LOG_KEEP);
-  await db.project.update({ where: { id: projectId }, data: { plan: { ...plan, log } } });
+  const { saved, first, did, next } = await writeDayNote(projectId, plan, String(formData.get("did") ?? ""), String(formData.get("next") ?? ""));
+  if (!saved) return;
 
-  if (plan.mode === "COACHED" && !plan.log.some((n) => n.on === on)) {
+  if (plan.mode === "COACHED" && first) {
     await notify([parties.adminId], (userId) => ({
       title: `📓 ${parties.clientName} checked in`,
       body: [did && `Did: ${did}`, next && `Next: ${next}`].filter(Boolean).join(" · ").slice(0, 180),

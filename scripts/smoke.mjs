@@ -101,6 +101,18 @@ async function main() {
     ["GET /api/call/[id] (no key)", () => fetch(`${BASE}/api/call/anything`), 404],
     // the daily reminder: safe to call by hand (a plan is nudged once a day at most)
     ["GET /api/cron/nudge", () => fetch(`${BASE}/api/cron/nudge`), 200],
+    // the Claude connector: lists its tools to anyone, opens no plan without a member's key
+    [
+      "POST /api/mcp (tools, then a call with no key)",
+      async () => {
+        const rpc = (method, params) =>
+          fetch(`${BASE}/api/mcp`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }).then((r) => r.json());
+        const tools = await rpc("tools/list", {});
+        const call = await rpc("tools/call", { name: "get_my_plan", arguments: {} });
+        return tools.result?.tools?.length === 4 && call.result?.isError === true ? new Response(null, { status: 200 }) : new Response(null, { status: 500 });
+      },
+      200,
+    ],
     // after-payment claim: answers, and lets nobody in, without a real paid checkout
     [
       "POST /api/kit/claim (made-up checkout)",

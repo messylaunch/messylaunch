@@ -35,12 +35,17 @@ model Client {
   // from, and when a yearly member's paid year ends (null for one payment).
   payRef      String?
   paidThrough DateTime?
+  // "Use it inside Claude" (lib/connector.ts): the member's personal key,
+  // kept only as a hash, and when it was made. Null means the connector is off.
+  connectorHash String?
+  connectorAt   DateTime?
 
   businesses     Business[]
   enrollments    Enrollment[]
   lessonProgress LessonProgress[]
 
   @@index([payRef])
+  @@index([connectorHash])
 }
 
 // ---------- Niches & Businesses (also the front-end portfolio) ----------

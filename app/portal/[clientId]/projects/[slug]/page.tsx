@@ -6,6 +6,9 @@ import { TaskCard } from "@/components/TaskCard";
 import { Thread } from "@/components/Thread";
 import { ProjectPulse } from "@/components/ProjectPulse";
 import { PlanView } from "@/components/plan/PlanView";
+import { ConnectCard } from "@/components/plan/ConnectCard";
+import { connectorAddress } from "@/lib/connector";
+import { getSettings } from "@/lib/settings";
 import { planState } from "@/lib/plan";
 import { requireUser } from "@/lib/auth";
 import { isSample } from "@/lib/sample";
@@ -34,7 +37,11 @@ export default async function PortalProject({
   const plan = planState(project.plan, sections, project.tasks);
   if (plan) {
     // on the sample client the owner sees (and taps) what a member would
-    const coach = viewer.role === "ADMIN" && !isSample(project.business.client.user.email);
+    const sample = isSample(project.business.client.user.email);
+    const coach = viewer.role === "ADMIN" && !sample;
+    // "Use it inside Claude": the member's own, once the owner has switched it on (the sample can always try it)
+    const member = project.business.client;
+    const canConnect = !plan.needsIntake && (sample ? viewer.role === "ADMIN" : viewer.role === "CLIENT" && (await getSettings()).connector);
     const first = project.business.client.user.name.split(" ")[0];
     const extraTasks = project.tasks.filter((t) => !t.pieceKey);
     const extraSections = sections.filter((s) => !s.pieceKey);
@@ -51,6 +58,8 @@ export default async function PortalProject({
         </div>
 
         <PlanView projectId={project.id} state={plan} coach={coach} clientId={clientId} first={first} />
+
+        {canConnect && <ConnectCard clientId={clientId} has={!!member.connectorHash} since={member.connectorAt ? fmtDate(member.connectorAt) : null} address={connectorAddress()} />}
 
         {extraTasks.length > 0 && (
           <section>

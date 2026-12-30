@@ -5,7 +5,7 @@
 import { db } from "./db";
 import { ALL_KEYS, tradeOrOther } from "./board";
 import { readSaved } from "./course";
-import { mapRows, newPlan, type PlanMode } from "./plan";
+import { LOG_KEEP, mapRows, newPlan, type PlanData, type PlanMode } from "./plan";
 import { OFFER } from "./site";
 
 // One plan per business. Returns the plan's project (the existing one if there is one).
@@ -38,4 +38,19 @@ export async function createPlanProject(businessId: string, mode: PlanMode, seed
       sections: { create: { ...map.section, items: { create: map.items } } },
     },
   });
+}
+
+// "Done for today": what they did and the next small thing. One note a day
+// (a second one the same day replaces the first). Says whether anything was
+// saved and whether it was the day's first note.
+export async function writeDayNote(projectId: string, plan: PlanData, didRaw: string, nextRaw: string) {
+  const line = (v: string) => v.replace(/\s+/g, " ").trim().slice(0, 200);
+  const did = line(didRaw);
+  const next = line(nextRaw);
+  if (!did && !next) return { saved: false, first: false, did, next };
+  const on = new Date().toISOString().slice(0, 10);
+  const first = !plan.log.some((n) => n.on === on);
+  const log = [...plan.log.filter((n) => n.on !== on), { on, did, next }].slice(-LOG_KEEP);
+  await db.project.update({ where: { id: projectId }, data: { plan: { ...plan, log } } });
+  return { saved: true, first, did, next };
 }

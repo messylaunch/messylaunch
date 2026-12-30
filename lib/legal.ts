@@ -46,6 +46,7 @@ export const PRIVACY: { title: string; lead: string; sections: LegalSection[] } 
         "The customer list we keep our contacts in, when one is connected.",
         "The payment company you pay through, if you buy the plan. Your card details go to them. We never see or store them. They tell us that you paid, and the name and email you paid with, so we can open your plan.",
         "If quick help uses an AI model, the question you type there is sent to that model's provider to write the answer, along with what's on your page in the plan and, when you check a week in on your own, what you turned in. Don't put anything private in those boxes.",
+        "If you connect your plan to your own Claude account (\"Use it inside Claude\"), Claude can read your plan and your page and save your daily note, and what it reads is handled under your agreement with them. You can turn it off on your plan at any time.",
       ],
     },
     {

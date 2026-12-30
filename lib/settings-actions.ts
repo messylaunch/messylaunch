@@ -73,3 +73,11 @@ export async function setCallsOpen(formData: FormData) {
   await setSettings({ callsOpenUntil: ok ? new Date(Date.now() + ok * 60_000).toISOString() : "" });
   revalidatePath("/admin", "layout");
 }
+
+// Whether members see "Use it inside Claude" on their plan.
+export async function saveConnector(formData: FormData) {
+  await requireAdmin();
+  await setSettings({ connectorOpen: formData.get("connectorOpen") === "1" ? "1" : "" });
+  refresh();
+  redirect("/admin/settings?saved=connector#connector");
+}

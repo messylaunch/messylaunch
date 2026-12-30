@@ -25,6 +25,7 @@ export const SETTING_KEYS = [
   "kitNote", // one optional line under the price, in the owner's words
   "coachPrice", // shown on the "with a coach" card; empty hides it
   "callsOpenUntil", // ISO time; instant calls are on until then
+  "connectorOpen", // "1": members see "Use it inside Claude" on their plan
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
@@ -38,6 +39,7 @@ export type Settings = {
   kit: KitOffer;
   coachPrice: string;
   callsOpenUntil: Date | null;
+  connector: boolean; // members may connect their plan to Claude (lib/connector.ts)
 };
 
 const EMPTY: Settings = {
@@ -50,6 +52,7 @@ const EMPTY: Settings = {
   kit: { open: false, price: OFFER.solo.price, payUrl: "", refundDays: 0, yearly: false, note: "", auto: false },
   coachPrice: OFFER.coach.price,
   callsOpenUntil: null,
+  connector: false,
 };
 
 export const httpsUrl = (v: string) => {
@@ -97,6 +100,7 @@ export const getSettings = cache(async (): Promise<Settings> => {
     kit: { open: v("kitOpen") === "1" && !!price && !!payUrl, price, payUrl, refundDays: refund > 0 && refund <= 365 ? refund : 0, yearly, note: v("kitNote"), auto: payConfigured() },
     coachPrice: v("coachPrice") || EMPTY.coachPrice,
     callsOpenUntil: until && !Number.isNaN(until.getTime()) ? until : null,
+    connector: v("connectorOpen") === "1",
   };
 });
 
