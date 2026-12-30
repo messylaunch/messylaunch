@@ -149,7 +149,7 @@ export function Intake({ projectId, init, coach, first }: { projectId: string; i
             <input name="said" defaultValue={init.said} maxLength={300} className="input mt-2 !py-3 !text-base" placeholder="One line is plenty." />
           </label>
           <label className="block">
-            <span className="font-display text-xl font-bold text-ink">What would make this worth it?</span>
+            <span className="font-display text-xl font-bold text-ink">The one result we agreed on</span>
             <span className="ml-2 text-sm text-faint">Optional</span>
             <input name="whyNow" defaultValue={init.whyNow} maxLength={300} className="input mt-2 !py-3 !text-base" placeholder="Something you could point at when it's done." />
           </label>

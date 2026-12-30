@@ -367,6 +367,25 @@ export const SITE = {
       slow: "a small-group session",
     },
     {
+      // game film, team video, league and tournament coverage. Three kinds of
+      // payer: the team or club, the parents, and the people who fund a season.
+      key: "sports",
+      people: ["club and travel teams", "parents who want their kid's games", "leagues and tournaments running a full weekend"],
+      things: ["every game on film, the same night", "a highlight reel a kid can send to coaches", "a season package the whole team shares"],
+      worries: ["paying for film nobody watches", "one more thing for the coach to manage"],
+      label: "Youth sports & game film",
+      who: "teams and parents",
+      one: "team",
+      proof: "a clip from last weekend's game",
+      room: "the tournament sideline, the booster meeting, or the team group chat",
+      ask: "“Who's it for: the coaches, the kids, or the parents? And when's your next game?”",
+      back: "“Season's coming up. Want your games filmed again? I can hold your weekends.”",
+      feeder: "Club directors, tournament organizers, team managers",
+      extra: "a highlight reel for every player",
+      costs: "hours at the field, editing, gear, driving",
+      slow: "one team's full season, paid up front",
+    },
+    {
       key: "sales",
       people: ["first-time buyers", "people replacing something that just broke", "repeat customers who send their friends"],
       things: ["the right one, the first time", "a deal they understand", "a straight answer"],
@@ -427,8 +446,57 @@ export const SITE = {
     },
   },
 
+  // The taste: the first five minutes of the course, free. A one-minute lesson
+  // said the way the owner would say it to one person, then the one small
+  // thing, then "did you do it?". One idea, one example from their work, one
+  // thing to do.
+  taste: {
+    cta: "Show me what to do about it",
+    ctaNote: "A one-minute lesson. Then one small thing.",
+    eyebrow: "A taste · one-minute lesson",
+    now: "Now the one small thing.",
+    did: "Did it ✓",
+    later: "I'll do it today",
+    didNote: "Good. That's one piece in place. Every step in Messy Launch feels like that: a short lesson, one small thing, done.",
+    laterNote: "Fair. It'll be here. Every step in Messy Launch works like this: a short lesson, then one small thing.",
+    lesson: {
+      AWARENESS: {
+        title: "Awareness isn't posting more.",
+        says: (t: Trade) => [
+          `Here's what nobody tells you. Awareness only means the right people think of you at the moment they need you.`,
+          `You don't need strangers yet. The quickest ${t.who} are the ones who already paid you once, and the people who see them right before you do.`,
+          "So that's where we start. Not a content plan. One message.",
+        ],
+      },
+      MEETINGS: {
+        title: "They didn't leave over the price.",
+        says: (t: Trade) => [
+          "When someone asks “how much?” and goes quiet, it feels like the price scared them off. Most of the time a number was simply all they got.",
+          `A price with nothing around it is easy to walk away from. One question first changes that: ${t.ask}`,
+          "Now they're telling you what they need, and your price lands on something.",
+        ],
+      },
+      MONEY: {
+        title: "Busy and broke is a math problem.",
+        says: (t: Trade) => [
+          "If you're full and still tight, you aren't bad with money. Your price is a guess you made a long time ago.",
+          `What they pay isn't what you keep. First come ${t.costs}.`,
+          "Once you can see the real number, changing it stops being scary. It's just math.",
+        ],
+      },
+      WORK: {
+        title: "It's real when one person pays.",
+        says: (t: Trade) => [
+          "You don't need a logo, a website or a business name yet.",
+          `You need one thing you do, one price for it, and one of your ${t.who} asked.`,
+          "Everything else gets built on top of that first yes.",
+        ],
+      },
+    },
+  },
+
   move: {
-    eyebrow: "A small taste · your first move",
+    eyebrow: "Your first move",
     // what the call adds: said out loud, so the free move isn't a dead end
     next: "That's move one. On a call we look at your actual business and map the next two with you.",
     cta: "Plan my next two moves",

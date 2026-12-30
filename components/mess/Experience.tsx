@@ -26,12 +26,14 @@ import Link from "next/link";
 import { BusinessPage } from "@/components/page/BusinessPage";
 import { findPiece, type Door, type Part } from "@/lib/board";
 import { DEMO, DEMO_PART, DRIVES, DRIVE_ASK, LINE_MAX, ROAD, STAKES, cleanLine, draftLine, findDrive, readSaved, type Answer, type Profile } from "@/lib/course";
+import { Clip } from "@/components/clips/Clip";
+import { CLIPS } from "@/lib/clips";
 import type { Caller, KitOffer } from "@/lib/settings";
 import { SITE, findFirstNote, findNote, findTrade, getMove, type Note, type Trade } from "@/lib/site";
 import { boardTicks, currentTag, engaged, rememberTag, track, type DoorKey } from "@/lib/track";
 import type { FieldApi, FieldMode } from "./field";
 
-type Step = "pile" | "ask" | "trade" | "move" | "page" | "offer" | "call" | "sent";
+type Step = "pile" | "ask" | "trade" | "move" | "taste" | "page" | "offer" | "call" | "sent";
 type FirstNote = (typeof SITE.first.notes)[number];
 // what the form is for: a call · a text when the plan opens · keeping their page
 type Ask = "call" | "kit" | "save";
@@ -55,6 +57,7 @@ const MODE: Record<Step, FieldMode> = {
   ask: "flow",
   trade: "flow",
   move: "rocket",
+  taste: "rocket",
   page: "rocket",
   offer: "rocket",
   call: "rocket",
@@ -128,6 +131,7 @@ export function Experience({
   const [profile, setProfile] = useState<Profile>({});
   const [q, setQ] = useState(0); // 0 asks why; 1 to 4 are the lessons of the first part
   const [typed, setTyped] = useState("");
+  const [tasted, setTasted] = useState<"" | "did" | "later">(""); // the small thing after the lesson
   const [prefer, setPrefer] = useState<"call" | "text">("text");
   const [time, setTime] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -382,6 +386,7 @@ export function Experience({
     setProfile({});
     setQ(0);
     setTyped("");
+    setTasted("");
     setAsk(start === "kit" ? "kit" : "call");
     go("pile");
   }
@@ -433,9 +438,10 @@ export function Experience({
     else if (step === "trade" && (starter || note?.answer)) reset();
     else if (step === "trade") go("ask");
     else if (step === "move") go("trade");
+    else if (step === "taste") go("move");
     else if (step === "page") {
       if (q > 0) openQ(q - 1);
-      else go("move");
+      else go("taste");
     } else if (step === "offer") go("page");
     else if (step === "call") go(pageDone ? "offer" : move ? "move" : "pile");
   }
@@ -784,28 +790,11 @@ export function Experience({
                   <p className="mt-3 max-w-xl text-[0.95rem] leading-snug text-ink/80">{SITE.frame.line}</p>
                 </div>
               )}
-              {moveCard}
-              {starter && firstPiece?.first && <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/75">{firstPiece.first}</p>}
-
-              {/* the two roads, for this part of their business */}
-              {part && (
-                <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
-                  <div className="road" data-road="same">
-                    <p className="eyebrow">{SITE.page.stakes.same}</p>
-                    <p className="mt-1.5 text-[0.98rem] leading-snug">{STAKES[part].same}</p>
-                  </div>
-                  <div className="road" data-road="ahead">
-                    <p className="eyebrow">{SITE.page.stakes.ahead}</p>
-                    <p className="mt-1.5 text-[0.98rem] font-semibold leading-snug text-ink">{STAKES[part].ahead}</p>
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <button type="button" className="btn btn-primary btn-big" onClick={startPage}>
-                  {SITE.page.cta} <span aria-hidden>→</span>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                <button type="button" className="btn btn-primary btn-big" onClick={() => go("taste")}>
+                  {SITE.taste.cta} <span aria-hidden>→</span>
                 </button>
-                <p className="text-sm font-medium text-ink/75">{SITE.page.ctaNote}</p>
+                <p className="text-sm font-medium text-ink/75">{SITE.taste.ctaNote}</p>
               </div>
               {!starter && (
                 <p className="mt-4 text-[0.98rem] text-ink/80">
@@ -822,6 +811,63 @@ export function Experience({
               >
                 {SITE.move.again}
               </button>
+            </div>
+          )}
+
+          {/* the taste: a one-minute lesson, the one small thing, and "did you do it?" */}
+          {step === "taste" && move && part && trade && (
+            <div key="taste" className="mess-panel">
+              {topBar}
+              <p className="eyebrow">{SITE.taste.eyebrow}</p>
+              <h2 ref={headRef} tabIndex={-1} className={`${h2} mt-2 text-[clamp(1.8rem,7.2vw,2.8rem)] leading-[1.03]`}>
+                {SITE.taste.lesson[part].title}
+              </h2>
+              <div className="mt-5 grid gap-5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:items-start">
+                <Clip clip={CLIPS[part]} />
+                <ol className="space-y-2.5">
+                  {SITE.taste.lesson[part].says(trade).map((line, i) => (
+                    <li key={i} className="flex gap-3 text-[1.02rem] leading-snug text-ink/85">
+                      <span className="mt-0.5 font-mono text-xs font-semibold text-accent">{i + 1}</span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <p className="mb-3 mt-7 font-display text-xl font-extrabold text-ink">{SITE.taste.now}</p>
+              {moveCard}
+              {starter && firstPiece?.first && <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/75">{firstPiece.first}</p>}
+
+              {!tasted ? (
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                  <button type="button" className="btn btn-primary btn-big justify-center" onClick={(e) => { burstAt(e.currentTarget); setTasted("did"); }}>
+                    {SITE.taste.did}
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-big justify-center" onClick={() => setTasted("later")}>
+                    {SITE.taste.later}
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-6">
+                  <p className="max-w-xl text-[1.05rem] font-semibold leading-snug text-ink">{tasted === "did" ? SITE.taste.didNote : SITE.taste.laterNote}</p>
+                  <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+                    <div className="road" data-road="same">
+                      <p className="eyebrow">{SITE.page.stakes.same}</p>
+                      <p className="mt-1.5 text-[0.98rem] leading-snug">{STAKES[part].same}</p>
+                    </div>
+                    <div className="road" data-road="ahead">
+                      <p className="eyebrow">{SITE.page.stakes.ahead}</p>
+                      <p className="mt-1.5 text-[0.98rem] font-semibold leading-snug text-ink">{STAKES[part].ahead}</p>
+                    </div>
+                  </div>
+                  <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <button type="button" className="btn btn-primary btn-big" onClick={startPage}>
+                      {SITE.page.cta} <span aria-hidden>→</span>
+                    </button>
+                    <p className="text-sm font-medium text-ink/75">{SITE.page.ctaNote}</p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

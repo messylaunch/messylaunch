@@ -30,6 +30,7 @@ import {
   type Suggestion,
   COURSE,
 } from "./board";
+import { EMPTY_AWARE, readAware, type Aware } from "./aware";
 import { RULES, findDrive, lessonsOf, readSaved, type Lesson, type Profile } from "./course";
 import { EXTRAS } from "./plays";
 import { OFFER, SITE, findTrade, type Trade } from "./site";
@@ -52,6 +53,7 @@ export type PlanData = Intake & {
   nudgedOn: string | null; // the last day a reminder went out (YYYY-MM-DD), so it's once a day at most
   log: DayNote[]; // "done for today": what they did and what's next, newest last
   ai: { on: string; n: number } | null; // AI replies used on a given day (YYYY-MM-DD), for the daily cap
+  aware: Aware; // the awareness builder (lib/aware.ts)
   startedAt: string;
   intakeAt: string | null; // null until they've told us where things stand
 };
@@ -101,6 +103,7 @@ export function newPlan(mode: PlanMode, trade: string | null | undefined): PlanD
     nudgedOn: null,
     log: [],
     ai: null,
+    aware: EMPTY_AWARE,
     startedAt: new Date().toISOString(),
     intakeAt: null,
   };
@@ -134,6 +137,7 @@ export function readPlan(json: unknown): PlanData | null {
       .filter((n: DayNote) => /^\d{4}-\d{2}-\d{2}$/.test(n.on) && (n.did || n.next))
       .slice(-LOG_KEEP),
     ai: j.ai && typeof j.ai === "object" && /^\d{4}-\d{2}-\d{2}$/.test(text((j.ai as Record<string, unknown>).on, 10)) ? { on: text((j.ai as Record<string, unknown>).on, 10), n: clampInt((j.ai as Record<string, unknown>).n, 0, 999) ?? 0 } : null,
+    aware: readAware(j.aware),
     loud: LOUD.some((l) => l.key === j.loud) ? (j.loud as string) : undefined,
     loudest: PARTS.includes(j.loudest as Part) ? (j.loudest as Part) : null,
     found: FOUND.includes(j.found as string) ? (j.found as string) : undefined,

@@ -615,6 +615,7 @@ const LOOK_WORD: Record<string, string> = {
   creative: "photographer",
   products: "reseller",
   sales: "sales",
+  sports: "sports videography",
   homes: "real estate agent",
   teach: "tutoring and classes",
   other: "small business",

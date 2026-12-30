@@ -59,6 +59,24 @@ export default async function PortalProject({
 
         <PlanView projectId={project.id} state={plan} coach={coach} clientId={clientId} first={first} />
 
+        {/* the builders: tools that work on one part of the business */}
+        {!plan.needsIntake && (
+          <Link href={`/portal/${clientId}/projects/${slug}/awareness`} className="card card-hover flex flex-wrap items-center gap-x-4 gap-y-2 p-5">
+            <div className="min-w-0 flex-1">
+              <p className="eyebrow">Builder · Awareness</p>
+              <p className="mt-1 font-display text-xl font-extrabold tracking-tight text-ink">Turn what customers ask into things to put out.</p>
+              <p className="mt-1 text-sm text-sub">
+                {plan.plan.aware.asks.length
+                  ? `${plan.plan.aware.asks.length} question${plan.plan.aware.asks.length === 1 ? "" : "s"} in · ${plan.plan.aware.picks.length} picked · ${Object.keys(plan.plan.aware.out).length} out`
+                  : "Not posting more. Answering what they already ask: online, in person, and to people you already have."}
+              </p>
+            </div>
+            <span className="btn btn-ghost text-sm">
+              Open <span aria-hidden>→</span>
+            </span>
+          </Link>
+        )}
+
         {canConnect && <ConnectCard clientId={clientId} has={!!member.connectorHash} since={member.connectorAt ? fmtDate(member.connectorAt) : null} address={connectorAddress()} />}
 
         {extraTasks.length > 0 && (

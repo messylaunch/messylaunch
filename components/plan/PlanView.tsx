@@ -702,7 +702,7 @@ function CoachPanel({ projectId, state, first, solo, init }: Shared & { solo: bo
     ["Found by", word(SITE.problems.AWARENESS.options, plan.found)],
     ["Saying the price", plan.fear ? `${plan.fear} of 10` : undefined],
     ["In their words", plan.said || undefined],
-    ["Worth it if", plan.whyNow || undefined],
+    ["The goal we agreed", plan.whyNow || undefined],
   ];
 
   return (

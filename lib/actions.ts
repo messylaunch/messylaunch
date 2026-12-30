@@ -11,6 +11,7 @@ import { ALL_KEYS, LAUNCH, PART_NAME, findPiece, launchReady, tradeOrOther } fro
 import { createPlanProject, writeDayNote } from "./plan-store";
 import { buildSample, isSample, removeSamples } from "./sample";
 import { RULES, findDrive, findLesson, readAnswer } from "./course";
+import { ASK_LEN, ASK_MAX, NOTE_LEN, readAware } from "./aware";
 import { AI_DAILY, aiUsed, intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
 import { aiConfigured, secondLook } from "./ai";
 import { findHelper } from "./team";
@@ -505,6 +506,62 @@ export async function togglePick(formData: FormData) {
   const picks = plan.picks.includes(key) ? plan.picks.filter((k) => k !== key) : [...plan.picks, key];
   await db.project.update({ where: { id: projectId }, data: { plan: { ...plan, picks } } });
   revalidateAll();
+}
+
+// --- The awareness builder (lib/aware.ts): what customers ask → ideas → out ---
+
+async function awareOf(formData: FormData) {
+  const projectId = String(formData.get("projectId"));
+  await requireParticipant(projectId);
+  const project = await db.project.findUnique({ where: { id: projectId } });
+  const plan = readPlan(project?.plan);
+  return plan ? { projectId, plan } : null;
+}
+
+async function saveAware(projectId: string, plan: NonNullable<ReturnType<typeof readPlan>>, aware: unknown) {
+  // read it back through readAware: only our own shapes and lengths get stored
+  await db.project.update({ where: { id: projectId }, data: { plan: { ...plan, aware: readAware(aware) } } });
+  revalidateAll();
+}
+
+// One thing customers ask. Ten at most; the first ones are the ones heard most.
+export async function awareAdd(formData: FormData) {
+  const got = await awareOf(formData);
+  if (!got) return;
+  const q = String(formData.get("ask") ?? "").replace(/\s+/g, " ").trim().slice(0, ASK_LEN);
+  const { aware } = got.plan;
+  if (!q || aware.asks.length >= ASK_MAX || aware.asks.includes(q)) return;
+  await saveAware(got.projectId, got.plan, { ...aware, asks: [...aware.asks, q] });
+}
+
+export async function awareRemove(formData: FormData) {
+  const got = await awareOf(formData);
+  if (!got) return;
+  const q = String(formData.get("ask") ?? "");
+  const { aware } = got.plan;
+  await saveAware(got.projectId, got.plan, { ...aware, asks: aware.asks.filter((x) => x !== q) });
+}
+
+// "I'd do this one": on or off.
+export async function awarePick(formData: FormData) {
+  const got = await awareOf(formData);
+  if (!got) return;
+  const id = String(formData.get("idea") ?? "");
+  const { aware } = got.plan;
+  const picks = aware.picks.includes(id) ? aware.picks.filter((k) => k !== id) : [...aware.picks, id];
+  await saveAware(got.projectId, got.plan, { ...aware, picks });
+}
+
+// "It went out": the day, and where (a link or a few words). Again takes it back.
+export async function awareOut(formData: FormData) {
+  const got = await awareOf(formData);
+  if (!got) return;
+  const id = String(formData.get("idea") ?? "");
+  const { aware } = got.plan;
+  const out = { ...aware.out };
+  if (formData.get("undo")) delete out[id];
+  else out[id] = { on: new Date().toISOString().slice(0, 10), note: String(formData.get("note") ?? "").slice(0, NOTE_LEN) };
+  await saveAware(got.projectId, got.plan, { ...aware, out });
 }
 
 // "I already have this": it goes on the board as in place, and off the list.

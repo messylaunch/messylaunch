@@ -97,6 +97,12 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
                     </p>
                     <p className="mt-1.5 font-display text-[clamp(1.45rem,5.2vw,2.05rem)] font-extrabold leading-[1.05] tracking-tight">{headline}</p>
                     <p className="mt-1.5 opacity-80">{sub}</p>
+                    {state.plan.whyNow && (
+                      <p className="mt-3 border-t border-current/15 pt-2 text-sm">
+                        <span className="opacity-60">{state.plan.mode === "COACHED" ? "The goal we agreed: " : "What you're here for: "}</span>
+                        <span className="font-semibold">{state.plan.whyNow}</span>
+                      </p>
+                    )}
                     {said && (
                       <p className="sheet-hand mt-3 text-[1.4rem]">
                         <span className="opacity-60">Next, you said: </span>
