@@ -11,7 +11,7 @@ Public marketing site + Mission Control (admin) + Client Portal.
 
 ## Next build (planned, not built)
 
-`docs/plans/2026-12-30-one-door-six-weeks.md` is the owner-approved direction for the next build: one front door, a playable first level, six weeks in four parts, the business on one page, $29.99 a year, the AI team. Read it before changing the public flow, the plan engine or the portal, and build it one phase at a time. Until a phase ships, everything below describes what is live.
+`docs/plans/2026-12-30-one-door-six-weeks.md` is the plan for the next build, written from the owner's notes (the first four calls in its section 3 are still his to confirm): one front door, a playable first level, six weeks in four parts, the business on one page, $29.99 a year, the AI team. Read it before changing the public flow, the plan engine or the portal, and build it one phase at a time. Until a phase ships, everything below describes what is live.
 
 ## Stack (verified — do not assume otherwise)
 
