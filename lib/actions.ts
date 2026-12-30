@@ -7,7 +7,8 @@ import { notify, projectParties } from "./notify";
 import { INVITE_TOKEN_DAYS, appBaseUrl, getSessionUser, hashToken, newRawToken } from "./auth";
 import { sendLoginEmail } from "./mail";
 import { OFFER, findTrade } from "./site";
-import { ALL_KEYS, LAUNCH, PART_NAME, findPiece, launchReady } from "./board";
+import { ALL_KEYS, LAUNCH, PART_NAME, findPiece, launchReady, tradeOrOther } from "./board";
+import { readSaved } from "./course";
 import { intakeFrom, mapRows, newPlan, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
 import { fmtDate } from "./meta";
 
@@ -314,6 +315,7 @@ export async function createClient(formData: FormData) {
     await createPlanProject(client.businesses[0].id, start, {
       have: lead?.have?.split(",") ?? [],
       starting: lead?.stage === "STARTING",
+      answers: lead?.answers,
     });
   }
   if (lead) {
@@ -371,7 +373,7 @@ async function loadPlan(projectId: string) {
 }
 
 // One plan per business. Returns the plan's project (the existing one if there is one).
-async function createPlanProject(businessId: string, mode: PlanMode, seed: { have?: string[]; starting?: boolean } = {}) {
+async function createPlanProject(businessId: string, mode: PlanMode, seed: { have?: string[]; starting?: boolean; answers?: unknown } = {}) {
   const business = await db.business.findUnique({ where: { id: businessId }, include: { projects: true } });
   if (!business) return null;
   const existing = business.projects.find((p) => p.plan !== null);
@@ -394,6 +396,8 @@ async function createPlanProject(businessId: string, mode: PlanMode, seed: { hav
         // only our own piece keys, whatever was passed in
         have: (seed.have ?? []).filter((k) => ALL_KEYS.includes(k)),
         ...(seed.starting ? { door: "starting" as const } : {}),
+        // level one from the site: their why and the first lines of their page
+        ...readSaved(seed.answers, seed.starting ? "starting" : "running", tradeOrOther(business.trade)),
       },
       sections: { create: { ...map.section, items: { create: map.items } } },
     },

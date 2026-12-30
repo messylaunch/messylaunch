@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ExamplePlans } from "@/components/board/ExamplePlans";
-import { WeekLoop } from "@/components/board/WeekLoop";
 import { TalkNow } from "@/components/call/TalkNow";
 import { Experience } from "@/components/mess/Experience";
 import { Tear } from "@/components/mess/Tear";
+import { ExampleFold, HowItGoes } from "@/components/site/HowItGoes";
 import { SiteNav, SiteFooter } from "@/components/SiteNav";
 import { STARTER_EXAMPLES, viewExample } from "@/lib/board";
 import { callerOf, getSettings } from "@/lib/settings";
@@ -14,9 +14,9 @@ export const metadata: Metadata = { title: SITE.first.meta.title, description: S
 
 const section = "mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-24";
 
-// The second door: good at something (or knows a lot about something), asked
-// for help at least once, not paid for it yet. Same stage, different pile:
-// one thing, one price, one person asked.
+// The same front door with the switch already on "Not paid for it yet": good
+// at something (or knows a lot about something), asked for help at least
+// once. A link to send to that reader. One thing, one price, one person asked.
 export default async function FirstPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const q = await searchParams;
   const one = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : "");
@@ -37,8 +37,15 @@ export default async function FirstPage({ searchParams }: { searchParams: Promis
         />
         <Tear />
 
+        {/* how it goes: one short clip, three steps, two roads */}
+        <section id="how" className="scroll-mt-4 border-b border-line bg-paper">
+          <div className={section}>
+            <HowItGoes />
+          </div>
+        </section>
+
         {/* a community, a course, a product: real, and in this order */}
-        <section className="border-b border-line bg-paper">
+        <section className="border-b border-line bg-card2/50">
           <div className={section}>
             <p className="eyebrow">{later.eyebrow}</p>
             <h2 className="mt-3 max-w-3xl font-display text-[clamp(2rem,7.4vw,3.7rem)] font-extrabold leading-[1.02] tracking-tight text-ink">
@@ -58,17 +65,12 @@ export default async function FirstPage({ searchParams }: { searchParams: Promis
           </div>
         </section>
 
-        {/* what the first weeks could look like */}
-        <section className="border-b border-line bg-card2/50">
-          <div className={section}>
-            <ExamplePlans examples={examples} title={SITE.first.examplesTitle} />
-          </div>
-        </section>
-
-        {/* how a week goes */}
+        {/* what the first weeks could look like, for anyone who wants to see one first */}
         <section className="border-b border-line bg-paper">
-          <div className={section}>
-            <WeekLoop solo />
+          <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
+            <ExampleFold>
+              <ExamplePlans examples={examples} title={SITE.first.examplesTitle} />
+            </ExampleFold>
           </div>
         </section>
 

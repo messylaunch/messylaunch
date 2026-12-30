@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { setLeadStatus } from "@/lib/actions";
-import { ALL_KEYS } from "@/lib/board";
+import { ALL_KEYS, tradeOrOther } from "@/lib/board";
+import { LESSONS, findDrive, readSaved } from "@/lib/course";
 import { dayStamp, fmtDate } from "@/lib/meta";
 import { CALL, PROBLEM_LABEL } from "@/lib/site";
 
@@ -33,6 +34,8 @@ const STEPS: { key: string; label: string }[] = [
   { key: "land", label: "Landed" },
   { key: "tap", label: "Tapped a note" },
   { key: "move", label: "Saw a move" },
+  { key: "page", label: "Started their page" },
+  { key: "offer", label: "Finished level one" },
   { key: "board", label: "Used the board" },
   { key: "form", label: "Opened the form" },
   { key: "sent", label: "Sent it" },
@@ -129,6 +132,9 @@ export default async function LeadsPage() {
           const kind = old ? null : (KIND_META[lead.kind ?? "CALL"] ?? KIND_META.CALL);
           const wantsText = !old && !(lead.description ?? "").includes("Reach by call");
           const have = lead.have ? lead.have.split(",").filter(Boolean) : [];
+          // level one on the site: why they're doing it, and the lines of their page
+          const saved = readSaved(lead.answers, lead.stage === "STARTING" ? "starting" : "running", tradeOrOther(lead.trade));
+          const lines = LESSONS.filter((l) => saved.profile[l.key]);
           const toClient = new URLSearchParams({
             name: lead.name,
             email: lead.email,
@@ -192,6 +198,16 @@ export default async function LeadsPage() {
                       </Fact>
                     )}
                     {lead.tag && <Fact label="Came in on">{lead.tag}</Fact>}
+                    {saved.drive && <Fact label="What they want from this">{findDrive(saved.drive)?.label}</Fact>}
+                    {lines.length > 0 && (
+                      <Fact label="Their page so far" wide>
+                        {lines.map((l) => (
+                          <span key={l.key} className="block">
+                            <span className="text-faint">{l.label}:</span> {saved.profile[l.key].t}
+                          </span>
+                        ))}
+                      </Fact>
+                    )}
                   </>
                 )}
               </div>

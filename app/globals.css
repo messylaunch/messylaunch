@@ -10,6 +10,7 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-bricolage);
+  --font-hand: var(--font-caveat);
 
   --color-paper: var(--paper);
   --color-card: var(--card);
@@ -412,6 +413,10 @@ details.folder[open] > summary .caret { transform: rotate(90deg); }
 /* The stage is always the dark "in the thick of it" look: wrap it in
    data-theme="dark" so the token utilities resolve to the dark values. */
 .mess-stage {
+  /* a step can add height above what's being read (the rocket's place, on a
+     phone); the step change scrolls to the top itself, so the browser must
+     not also hold the old content in place */
+  overflow-anchor: none;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -756,6 +761,171 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
 }
 .animate-nudge { animation: nudge 1.8s ease-in-out infinite; }
 
+/* ---------------------------------------------------------------------------
+   Their business on one sheet of paper (components/page/BusinessPage.tsx).
+   Always cream paper with dark ink, like the notes, in either theme.
+   --------------------------------------------------------------------------- */
+.sheet {
+  position: relative;
+  padding: 1.1rem 1.1rem 1.25rem;
+  color: var(--scrap-ink);
+  background: var(--scrap);
+  border-radius: 6px 16px 8px 18px / 16px 6px 18px 8px;
+  box-shadow:
+    0 28px 56px -28px color-mix(in oklab, var(--scrap-ink) 95%, transparent),
+    6px 7px 0 0 var(--accent);
+  transform: rotate(-0.5deg);
+}
+.sheet::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 2.2rem;
+  width: 84px;
+  height: 20px;
+  transform: rotate(-3deg);
+  background: color-mix(in oklab, var(--accent2) 62%, transparent);
+}
+.sheet-tag {
+  font-family: var(--font-geist-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.62;
+}
+.sheet-hand {
+  font-family: var(--font-caveat), "Bradley Hand", "Segoe Print", cursive;
+  font-weight: 700;
+  line-height: 1.05;
+}
+.sheet-q {
+  border: 1.5px solid color-mix(in oklab, var(--scrap-ink) 16%, transparent);
+  border-radius: 10px 4px 12px 5px / 5px 12px 4px 10px;
+  padding: 0.6rem 0.7rem 0.7rem;
+}
+.sheet-q[data-locked="true"] { border-style: dashed; opacity: 0.55; }
+.sheet-line {
+  min-height: 2.3rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 2px dotted color-mix(in oklab, var(--scrap-ink) 26%, transparent);
+}
+.sheet-line[data-on="true"] { border-bottom: 2px solid var(--accent); }
+.sheet-line[data-on="true"] .sheet-tag { opacity: 1; color: color-mix(in oklab, var(--accent) 72%, var(--scrap-ink)); }
+.sheet-line .sheet-hand {
+  display: block;
+  font-size: 1.42rem;
+  animation: hand-in 0.7s cubic-bezier(0.3, 0.7, 0.3, 1) backwards;
+}
+@keyframes hand-in {
+  from { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+
+.sheet-input {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  font-size: 1.7rem;
+  color: var(--scrap-ink);
+  background: var(--scrap);
+  border: 2px solid transparent;
+  border-radius: 6px 14px 8px 16px / 14px 6px 16px 8px;
+  box-shadow: 5px 6px 0 0 var(--accent);
+  resize: none;
+}
+.sheet-input:focus { outline: none; border-color: var(--accent); }
+
+/* jumping into the page: the panel comes at you instead of sliding up */
+.mess-panel[data-in="dive"] { animation: dive-in 0.75s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+@keyframes dive-in {
+  from { opacity: 0; transform: scale(1.35); filter: blur(8px); }
+  60% { opacity: 1; filter: blur(0); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* "I have customers" / "Not paid for it yet": one door, two readers */
+.who {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in oklab, var(--ink) 30%, transparent);
+  background: color-mix(in oklab, var(--paper) 70%, transparent);
+  backdrop-filter: blur(8px);
+}
+.who button {
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: color-mix(in oklab, var(--ink) 78%, transparent);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.who button[aria-pressed="true"] { background: var(--scrap); color: var(--scrap-ink); }
+.who button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* two roads: if nothing changes / one move a week */
+.road {
+  position: relative;
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 1rem;
+  border: 1.5px solid color-mix(in oklab, var(--ink) 22%, transparent);
+  background: color-mix(in oklab, var(--ink) 6%, var(--card2));
+}
+.road[data-road="same"] { border-style: dashed; }
+.road[data-road="same"] p:last-child { color: var(--sub); }
+.road[data-road="ahead"] {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 13%, var(--card2));
+}
+
+/* ---------------------------------------------------------------------------
+   Clips: a few seconds of drawing and one sentence at a time
+   (lib/clips.ts, components/clips/Clip.tsx).
+   --------------------------------------------------------------------------- */
+.clip {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.4rem;
+  border: 1.5px solid var(--line);
+  background:
+    radial-gradient(90% 70% at 80% 10%, color-mix(in oklab, var(--blue) 16%, transparent), transparent 70%),
+    radial-gradient(80% 70% at 10% 100%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 70%),
+    var(--card);
+}
+.clip-bars { display: flex; gap: 4px; padding: 0.7rem 0.8rem 0; }
+.clip-bars span { position: relative; flex: 1; height: 3px; overflow: hidden; border-radius: 3px; background: color-mix(in oklab, var(--ink) 18%, transparent); }
+.clip-bars span i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: var(--accent); }
+.clip-bars span[data-s="done"] i { transform: scaleX(1); }
+.clip-bars span[data-s="on"] i { animation: clip-bar var(--ms, 4000ms) linear forwards; }
+.clip[data-paused="true"] .clip-bars span[data-s="on"] i { animation-play-state: paused; }
+@keyframes clip-bar { to { transform: scaleX(1); } }
+.clip-art { display: block; width: 100%; height: auto; color: var(--ink); }
+.clip-art .ink { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.clip-art .hot { stroke: var(--accent); }
+.clip-art .cool { stroke: var(--blue); }
+.clip-art .paper { fill: var(--scrap); stroke: none; }
+.clip-art .fill-hot { fill: var(--accent); stroke: none; }
+.clip-art .fill-warm { fill: var(--accent2); stroke: none; }
+.clip-art .fill-ink { fill: currentColor; stroke: none; }
+.clip-art .on-paper { fill: none; stroke: var(--scrap-ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.clip-art text { font-family: var(--font-bricolage); font-weight: 800; fill: currentColor; }
+.clip-art text.hand { font-family: var(--font-caveat), cursive; font-weight: 700; fill: var(--scrap-ink); }
+.clip-art text.hot-t { fill: var(--accent); }
+.clip-art .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: clip-draw 0.9s ease-out forwards; animation-delay: var(--d, 0s); }
+.clip-art .pop { transform-box: fill-box; transform-origin: center; animation: clip-pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; animation-delay: var(--d, 0s); }
+.clip-art .rise { transform-box: fill-box; animation: clip-rise 1.6s cubic-bezier(0.5, 0, 0.3, 1) forwards; animation-delay: var(--d, 0.8s); }
+.clip-art .wob { transform-box: fill-box; transform-origin: center; animation: clip-wob 2.2s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.clip[data-paused="true"] .clip-art * { animation-play-state: paused; }
+@keyframes clip-draw { to { stroke-dashoffset: 0; } }
+@keyframes clip-pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes clip-rise { to { transform: translateY(-150px); } }
+@keyframes clip-wob { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg) translateY(-3px); } }
+.clip-say { animation: panel-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .animate-flame, .animate-nudge, .mess-flat span, .mess-panel { animation: none !important; }
@@ -765,5 +935,9 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   .talk-ring > span { animation: none !important; transform: scaleX(0.5); }
   .months-cell { opacity: 1; transform: none; transition: none !important; }
   .mess-word path { animation: none; stroke-dashoffset: 0; }
+  .sheet-line .sheet-hand, .clip-say, .who button { animation: none !important; transition: none; }
+  .clip-art .draw { animation: none; stroke-dashoffset: 0; }
+  .clip-art .pop, .clip-art .rise, .clip-art .wob { animation: none !important; }
+  .clip-bars span[data-s="on"] i { animation: none; transform: scaleX(1); }
   .mess-canvas, .mess-flat, .mess-veil { transition: none; }
 }

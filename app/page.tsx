@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { ExamplePlans } from "@/components/board/ExamplePlans";
-import { WalkAround } from "@/components/board/WalkAround";
 import { Ways } from "@/components/board/Ways";
-import { WeekLoop } from "@/components/board/WeekLoop";
 import { TalkNow } from "@/components/call/TalkNow";
 import { Experience } from "@/components/mess/Experience";
 import { Tear } from "@/components/mess/Tear";
+import { ExampleFold, HowItGoes } from "@/components/site/HowItGoes";
 import { SiteNav, SiteFooter } from "@/components/SiteNav";
 import { EXAMPLES, viewExample } from "@/lib/board";
 import { callerOf, getSettings } from "@/lib/settings";
@@ -14,9 +13,10 @@ import { OFFER, SITE, cleanTag } from "@/lib/site";
 const section = "mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-24";
 
 // Home. The stage at the top is the whole pitch: land in the mess, tap what's
-// loudest, get one move, get on a call. Under it, for people who look before
-// they talk: the board to walk around, how a week goes, example plans, and
-// the two ways to do it.
+// loudest, get one move, put the business on one page, then keep going on
+// your own or with a coach. Under it, for people who look before they tap:
+// how it goes (one short clip), the two ways to do it, and an example plan
+// folded behind one line.
 //
 // A link can open the stage on one note (/?note=m1) and carry a tag saying
 // where it was posted (&from=ig-how-much), so a post and the page say the
@@ -39,30 +39,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         />
         <Tear />
 
-        {/* walk around it: the four parts, as sixteen pieces to tick */}
+        {/* how it goes: one short clip, three steps, two roads */}
         <section id="how" className="scroll-mt-4 border-b border-line bg-paper">
           <div className={section}>
-            <p className="eyebrow">{SITE.walk.eyebrow}</p>
-            <h2 className="mt-3 max-w-3xl font-display text-[clamp(2rem,7.4vw,3.7rem)] font-extrabold leading-[1.02] tracking-tight text-ink">
-              {SITE.walk.title}
-            </h2>
-            <p className="mt-4 max-w-3xl text-[1.08rem] leading-relaxed text-sub">{SITE.walk.sub}</p>
-            <p className="mt-3 max-w-3xl font-display text-[1.25rem] font-bold leading-snug text-ink">{SITE.four.after}</p>
-            <WalkAround kitOpen={settings.kit.open} />
-          </div>
-        </section>
-
-        {/* how a week goes */}
-        <section className="border-b border-line bg-card2/50">
-          <div className={section}>
-            <WeekLoop />
-          </div>
-        </section>
-
-        {/* example plans */}
-        <section className="border-b border-line bg-paper">
-          <div className={section}>
-            <ExamplePlans examples={examples} />
+            <HowItGoes />
           </div>
         </section>
 
@@ -73,20 +53,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           </div>
         </section>
 
-        {/* what it isn't */}
+        {/* an example plan, for anyone who wants to see one first */}
         <section className="border-b border-line bg-paper">
-          <div className={section}>
-            <p className="eyebrow">{SITE.isnt.title}</p>
-            <ul className="mt-5 space-y-2 font-display text-[clamp(1.55rem,6.2vw,3rem)] font-extrabold leading-[1.1] tracking-tight text-sub">
-              {SITE.isnt.items.map((t) => (
-                <li key={t}>
-                  <span className="line-through decoration-accent decoration-[3px]">{t}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-8 max-w-3xl font-display text-[clamp(1.9rem,7vw,3.4rem)] font-extrabold leading-[1.04] tracking-tight text-ink">
-              {SITE.isnt.after}
-            </p>
+          <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
+            <ExampleFold>
+              <ExamplePlans examples={examples} />
+            </ExampleFold>
           </div>
         </section>
 

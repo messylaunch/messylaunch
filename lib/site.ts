@@ -36,6 +36,12 @@ export type Trade = {
   extra: string; // what a top-priced option would add
   costs: string; // what a job really costs them
   slow: string; // what their slowest day could be the day for
+  // lib/course.ts: who they'd take ten more of, what they'd sell ten more of,
+  // and what those people are really worried about. Short, lower case, written
+  // to drop into "I help [people] get [thing] without [worry]."
+  people?: string[];
+  things?: string[];
+  worries?: string[];
   skip?: string[]; // board pieces (lib/board.ts) that don't fit this kind of work
 };
 
@@ -66,7 +72,7 @@ export const CALL = {
 // How long the work together runs, and the two ways to do it. Prices stay off
 // the page until they're filled in here: an empty price hides the price line.
 export const OFFER = {
-  weeks: 8,
+  weeks: 6, // four parts, one a week, then a two-week launch
   coach: { name: "With a coach", price: "" },
   solo: { name: "On your own", price: "", open: false },
 };
@@ -188,6 +194,9 @@ export const SITE = {
   trades: [
     {
       key: "cars",
+      people: ["busy parents with a lived-in car", "people who love their car", "small fleets and work trucks"],
+      things: ["a full interior reset", "a monthly wash plan", "a ceramic coat"],
+      worries: ["giving up their Saturday", "swirl marks and shortcuts"],
       label: "Detailing & car care",
       who: "customers",
       one: "customer",
@@ -202,6 +211,9 @@ export const SITE = {
     },
     {
       key: "trades",
+      people: ["homeowners with something broken right now", "landlords and property managers", "people fixing up a place to sell"],
+      things: ["same-week repairs", "a yearly check-up visit", "the jobs other people won't take"],
+      worries: ["a no-show", "a bill that grows after the quote"],
       label: "Trades & repair",
       who: "customers",
       one: "customer",
@@ -216,6 +228,9 @@ export const SITE = {
     },
     {
       key: "home",
+      people: ["busy families", "people with a move coming up", "older homeowners who can't keep up with it"],
+      things: ["a standing visit every two weeks", "a move-out deep clean", "a yard that's handled all season"],
+      worries: ["a stranger in their house", "having to redo it themselves"],
       label: "Cleaning & lawn",
       who: "customers",
       one: "customer",
@@ -230,6 +245,9 @@ export const SITE = {
     },
     {
       key: "food",
+      people: ["office lunch crowds", "families planning a party", "regulars who order every week"],
+      things: ["catering for a crowd", "a weekly pre-order", "the one dish people drive for"],
+      worries: ["running out before the party ends", "food that shows up late"],
       label: "Food",
       who: "customers",
       one: "customer",
@@ -244,6 +262,9 @@ export const SITE = {
     },
     {
       key: "beauty",
+      people: ["people with a big day coming", "clients fixing someone else's work", "regulars who rebook before they leave"],
+      things: ["a look they don't have to explain twice", "a standing appointment", "their first big piece"],
+      worries: ["walking out with something they hate", "being rushed"],
       label: "Hair, nails & tattoo",
       who: "clients",
       one: "client",
@@ -258,6 +279,9 @@ export const SITE = {
     },
     {
       key: "fitness",
+      people: ["beginners who feel out of place in a gym", "people coming back from an injury", "busy parents with thirty minutes"],
+      things: ["a plan they'll actually follow", "three sessions a week", "their first real result"],
+      worries: ["being judged", "quitting by week three"],
       label: "Fitness & coaching",
       who: "clients",
       one: "client",
@@ -272,6 +296,9 @@ export const SITE = {
     },
     {
       key: "creative",
+      people: ["couples planning a wedding", "small businesses that need to look the part", "families who want it done once, properly"],
+      things: ["one shoot that covers the year", "a wedding day they can watch back", "photos they're proud to post"],
+      worries: ["feeling awkward on camera", "waiting months for the files"],
       label: "Photo, video & music",
       who: "clients",
       one: "client",
@@ -286,6 +313,9 @@ export const SITE = {
     },
     {
       key: "products",
+      people: ["people buying a gift", "repeat buyers who reorder", "shops that stock small makers"],
+      things: ["the one product people reorder", "a gift that's ready to give", "a bundle"],
+      worries: ["it not looking like the photo", "it arriving late"],
       label: "Selling products",
       who: "buyers",
       one: "buyer",
@@ -300,6 +330,9 @@ export const SITE = {
     },
     {
       key: "homes",
+      people: ["first-time buyers", "sellers who need to move up", "people relocating who don't know the area"],
+      things: ["the keys to their first home", "top dollar for the house they're selling", "the right neighborhood"],
+      worries: ["not getting approved", "getting lost in the paperwork"],
       label: "Real estate",
       who: "clients",
       one: "client",
@@ -315,6 +348,9 @@ export const SITE = {
     },
     {
       key: "teach",
+      people: ["kids who are just starting", "adults who always wanted to learn", "players getting ready for tryouts"],
+      things: ["the first skill, done properly", "a weekly lesson", "ready for the next level"],
+      worries: ["falling behind the group", "paying for lessons that go nowhere"],
       label: "Teaching & classes",
       who: "students",
       one: "student",
@@ -329,6 +365,9 @@ export const SITE = {
     },
     {
       key: "sales",
+      people: ["first-time buyers", "people replacing something that just broke", "repeat customers who send their friends"],
+      things: ["the right one, the first time", "a deal they understand", "a straight answer"],
+      worries: ["being pushed", "finding out about the fees later"],
       label: "Sales & commission",
       who: "clients",
       one: "client",
@@ -344,6 +383,9 @@ export const SITE = {
     },
     {
       key: "other",
+      people: ["people who need it done this week", "people who've never bought this before", "people who come back every time"],
+      things: ["the thing you're asked for most", "a regular booking", "the full job, start to finish"],
+      worries: ["it going wrong", "a surprise on the bill"],
       label: "Something else",
       who: "customers",
       one: "customer",
@@ -367,6 +409,41 @@ export const SITE = {
     again: "Pick a different one",
     back: "Back",
   },
+
+  // One door, two kinds of reader: the switch on the pile says which.
+  who: { label: "Which one is you?", running: "I have customers", starting: "Not paid for it yet" },
+
+  // Level one: their business on one page. The questions are in lib/course.ts.
+  page: {
+    cta: "Put my business on one page",
+    ctaNote: "Five taps. About two minutes. Free.",
+    or: "Rather talk it through?",
+    level: "Level one · The work",
+    own: "Use this",
+    lineDone: "That's my line",
+    kept: (work: string) => `Your page is still here: ${work}.`,
+    keptCta: "Pick it up",
+    stakes: { same: "If nothing changes", ahead: "With this in place" },
+  },
+
+  // After level one: the two roads, and the ways to keep going.
+  offer: {
+    title: { before: "Level one, ", mark: "done", after: "." },
+    sub: "That's the first quarter of your page. Three more, then one small move a week.",
+    solo: (price: string) => `Keep going on your own · ${price}`,
+    closed: "Text me when the rest opens",
+    closedNote: "The rest isn't open yet. One text when it is. Your page is saved with it.",
+    coach: "Do it with a coach",
+    save: "Not yet. Save my page.",
+    saveTitle: "Where do we send it?",
+    saveSub: "We'll text you your line and the next step. One text.",
+    saveSubmit: "Save my page",
+    saveFine: "One text. Nothing else.",
+    saveSent: "Saved. We'll text you your line and the next step.",
+  },
+
+  // Under the stage: the whole thing in one short clip.
+  how: { eyebrow: "How it goes", title: "A mess in. A plan out.", examples: "See an example plan" },
 
   call: {
     title: "Where do we reach you?",
@@ -554,8 +631,8 @@ export const SITE = {
     months: {
       title: "Four months are coming either way.",
       same: { name: "Without a plan", line: "Same bio. Same price. Same “I should really…”" },
-      built: { name: "A piece a week", line: "Sixteen weeks. Up to sixteen pieces built, turned in, and looked at by a person." },
-      builtSolo: { name: "A piece a week", line: "Sixteen weeks. Up to sixteen pieces built and checked off, one at a time." },
+      built: { name: "A move a week", line: "Six weeks for the four parts and a launch. Then one small move a week, each one looked at by a person." },
+      builtSolo: { name: "A move a week", line: "Six weeks for the four parts and a launch. Then one small move a week, checked off as you go." },
       fine: "That's the plan. What it earns is up to your market, and we won't pretend otherwise.",
     },
   },

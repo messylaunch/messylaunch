@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { alertOwner } from "@/lib/alert";
-import { ALL_KEYS, PART_NAME, findPiece } from "@/lib/board";
+import { ALL_KEYS, PART_NAME, findPiece, tradeOrOther } from "@/lib/board";
+import { DEMO, findDrive, readSaved } from "@/lib/course";
 import { db } from "@/lib/db";
 import { upsertContact, leadCustomFields, ghlConfigured } from "@/lib/ghl";
 import { PROBLEM_LABEL, SITE, answerLabel, cleanTag, findFirstNote, findNote, findTrade, getMove, validAnswer } from "@/lib/site";
@@ -13,7 +14,9 @@ import { PROBLEM_LABEL, SITE, answerLabel, cleanTag, findFirstNote, findNote, fi
 // The visitor sends keys (which note, which answer, which trade, which pieces),
 // never the words: what they tapped is rebuilt here from lib/site.ts and
 // lib/board.ts. The only free text stored is their name, how to reach them,
-// and (when they skipped the notes) one short line in their own words.
+// (when they skipped the notes) one short line in their own words, and any
+// line of their page they typed instead of tapping (cleaned and capped by
+// lib/course.ts).
 //
 //   businessName → the kind of work      messy → AWARENESS | MEETINGS | MONEY | WORK
 //   goal → the first move we showed      description → what they tapped + how to reach them
@@ -39,7 +42,9 @@ export async function POST(req: NextRequest) {
   const source = str(data.source, 24).replace(/[^a-z-]/gi, "") || "home";
   const starting = data.door === "first";
   const paid = data.paid === true;
-  const kind = paid ? "PAID" : data.want === "kit" ? "LIST" : "CALL";
+  // "kit": text me when the plan opens · "save": keep my page, I'm not buying yet
+  const saving = data.want === "save";
+  const kind = paid ? "PAID" : data.want === "kit" || saving ? "LIST" : "CALL";
   const tag = cleanTag(data.tag);
 
   if (!name) return NextResponse.json({ error: SITE.call.errors.name }, { status: 400 });
@@ -69,13 +74,25 @@ export async function POST(req: NextRequest) {
           : null;
   const said = note || first ? "" : str(data.said, 200);
   const have = Array.isArray(data.have) ? [...new Set(data.have.filter((k): k is string => typeof k === "string" && ALL_KEYS.includes(k)))] : [];
+  // level one: why they're doing it, and the first lines of their page
+  const saved = readSaved(data.page, starting ? "starting" : "running", tradeOrOther(trade?.key), DEMO);
+  const lines = Object.keys(saved.profile).length;
+  const drive = findDrive(saved.drive);
 
-  const reach = paid ? "Paid for the plan. Needs a login" : kind === "LIST" ? "Text when the plan opens" : `Reach by ${prefer}${time ? `, ${time.label.toLowerCase()}` : ""}`;
+  const reach = paid
+    ? "Paid for the plan. Needs a login"
+    : saving
+      ? "Saved their page. Text them their line and the next step"
+      : kind === "LIST"
+        ? "Text when the plan opens"
+        : `Reach by ${prefer}${time ? `, ${time.label.toLowerCase()}` : ""}`;
   const description = [
     (note ?? first) && `Tapped “${(note ?? first)!.text}”`,
     answered,
     said && `In their words: “${said}”`,
     have.length > 0 && `Says ${have.length} of ${ALL_KEYS.length} pieces are in place`,
+    drive && `Wants: ${drive.short}`,
+    lines > 0 && `Filled ${lines} of ${DEMO.length} lines of their page`,
     kind === "LIST" && data.want === "talk" ? "Would rather talk first" : "",
     reach,
     `via ${source}`,
@@ -101,6 +118,7 @@ export async function POST(req: NextRequest) {
         trade: trade?.key ?? null,
         have: have.length ? have.join(",") : null,
         tag: tag || null,
+        ...(lines > 0 || saved.drive ? { answers: saved } : {}),
       },
     });
   } catch (e) {
@@ -114,7 +132,8 @@ export async function POST(req: NextRequest) {
       paid ? "Check your payment account, then make them a client" : "",
       problem && `${PROBLEM_LABEL[problem] ?? PART_NAME[problem as keyof typeof PART_NAME] ?? problem} problem`,
       trade?.label,
-      paid ? "" : reach.toLowerCase(),
+      paid || saving ? "" : reach.toLowerCase(),
+      saving ? "saved their page" : "",
       tag && `from ${tag}`,
     ]
       .filter(Boolean)

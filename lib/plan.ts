@@ -26,6 +26,7 @@ import {
   type Piece,
   type Suggestion,
 } from "./board";
+import { readSaved, type Profile } from "./course";
 import { OFFER, SITE, findTrade, type Trade } from "./site";
 
 // COACHED: a person reviews each move. SOLO: the platform only (the kit);
@@ -38,6 +39,8 @@ export type PlanData = Intake & {
   skip: string[]; // pieces that don't fit this business (the count leaves them out)
   said: string; // what's loudest, in their words
   whyNow: string; // what would make the round worth it, in their words
+  drive: string | null; // what they want this to give them (lib/course.ts → DRIVES)
+  profile: Profile; // their page: one answer per lesson
   startedAt: string;
   intakeAt: string | null; // null until they've told us where things stand
 };
@@ -70,6 +73,8 @@ export function newPlan(mode: PlanMode, trade: string | null | undefined): PlanD
     skip: keys(t?.skip),
     said: "",
     whyNow: "",
+    drive: null,
+    profile: {},
     startedAt: new Date().toISOString(),
     intakeAt: null,
   };
@@ -81,11 +86,16 @@ export function readPlan(json: unknown): PlanData | null {
   if (!json || typeof json !== "object" || Array.isArray(json)) return null;
   const j = json as Record<string, unknown>;
   const fear = clampInt(j.fear, 1, 10);
+  const door: Door = j.door === "starting" ? "starting" : "running";
+  const trade = tradeOrOther(text(j.trade, 16));
+  const saved = readSaved(j, door, trade);
   return {
     v: 1,
     mode: j.mode === "SOLO" ? "SOLO" : "COACHED",
-    door: j.door === "starting" ? "starting" : "running",
-    trade: findTrade(text(j.trade, 16))?.key ?? "other",
+    door,
+    trade: trade.key,
+    drive: saved.drive,
+    profile: saved.profile,
     loud: LOUD.some((l) => l.key === j.loud) ? (j.loud as string) : undefined,
     loudest: PARTS.includes(j.loudest as Part) ? (j.loudest as Part) : null,
     found: FOUND.includes(j.found as string) ? (j.found as string) : undefined,
@@ -309,7 +319,7 @@ export function mapRows(mode: PlanMode) {
   };
 }
 
-// "Week 3 of 8", and "round 2" once they're past the first eight.
+// "Week 3 of 6", and "round 2" once they're past the first six.
 export function weekOf(s: { week: number; round: number }) {
   const n = ((s.week - 1) % s.round) + 1;
   const r = Math.floor((s.week - 1) / s.round) + 1;

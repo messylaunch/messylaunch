@@ -9,6 +9,19 @@ import Link from "next/link";
 import { SITE } from "@/lib/site";
 import { currentTag, track } from "@/lib/track";
 
+// The page they started on the site (level one), if this browser still has it
+// and it was written for the same kind of work. The server reads it the same
+// careful way it reads everything else.
+function keptPage(trade: string): { page?: unknown; door?: string } {
+  try {
+    const j = JSON.parse(window.localStorage.getItem("ml:page") ?? "null") as Record<string, unknown> | null;
+    if (!j || j.trade !== trade) return {};
+    return { page: { drive: j.drive, profile: j.profile }, door: j.door === "first" ? "first" : "main" };
+  } catch {
+    return {};
+  }
+}
+
 export function KitThanks({ replyName }: { replyName: string }) {
   const t = SITE.kit.thanks;
   const [busy, setBusy] = useState(false);
@@ -33,7 +46,7 @@ export function KitThanks({ replyName }: { replyName: string }) {
       const res = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone, email, trade, paid: true, source: "kit-thanks", tag: currentTag(), website: String(fd.get("website") ?? "") }),
+        body: JSON.stringify({ name, phone, email, trade, paid: true, source: "kit-thanks", ...keptPage(trade), tag: currentTag(), website: String(fd.get("website") ?? "") }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? SITE.call.errors.failed);

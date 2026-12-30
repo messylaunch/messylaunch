@@ -6,25 +6,47 @@
 // text) in three fields. Anyone whose mess isn't on a note can say it in
 // their own words instead.
 //
-// The same stage has a second door (/first) for someone who's good at
-// something and isn't paid for it yet: their own notes, a first move from the
-// board, and a text when the do-it-yourself plan opens instead of a call.
+// One door, two kinds of reader. A switch on the pile ("I have customers" /
+// "Not paid for it yet") swaps the notes; /first is the same page with the
+// switch already on the second one.
+//
+// After the move comes level one, the part they can play before paying
+// anything: why they're doing it, then four quick questions that write the
+// first quarter of their business onto one page (lib/course.ts). Then the two
+// roads (where it goes if nothing changes, where one move a week leads) and
+// the ways to keep going. Their page is kept in this browser, and goes along
+// with whatever they send.
 //
 // Everything they read and tap is ordinary DOM. The 3D paper storm behind it
 // (./field) is loaded on its own and is decoration: without WebGL, or with
 // reduced motion on, the flow works exactly the same.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { PART_NAME, findPiece, piecesOf, planFor } from "@/lib/board";
+import { BusinessPage } from "@/components/page/BusinessPage";
+import { findPiece, type Door, type Part } from "@/lib/board";
+import { DEMO, DEMO_PART, DRIVES, DRIVE_ASK, ROAD, STAKES, cleanLine, draftLine, findDrive, readSaved, type Answer, type Profile } from "@/lib/course";
 import type { Caller, KitOffer } from "@/lib/settings";
-import { SITE, findFirstNote, findNote, getMove, type Note, type Trade } from "@/lib/site";
+import { SITE, findFirstNote, findNote, findTrade, getMove, type Note, type Trade } from "@/lib/site";
 import { boardTicks, currentTag, engaged, rememberTag, track, type DoorKey } from "@/lib/track";
 import type { FieldApi, FieldMode } from "./field";
 
-type Step = "pile" | "ask" | "trade" | "move" | "call" | "sent";
+type Step = "pile" | "ask" | "trade" | "move" | "page" | "offer" | "call" | "sent";
 type FirstNote = (typeof SITE.first.notes)[number];
+// what the form is for: a call · a text when the plan opens · keeping their page
+type Ask = "call" | "kit" | "save";
 type Want = "kit" | "talk";
+
+// Their page, kept in this browser so a visit can be picked up later.
+const PAGE_KEY = "ml:page";
+const noStore = () => () => {};
+const readStore = () => {
+  try {
+    return window.localStorage.getItem(PAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
 
 const NO_CALLER: Caller = { name: "", photoUrl: "", phone: "", bookingUrl: "" };
 
@@ -33,6 +55,8 @@ const MODE: Record<Step, FieldMode> = {
   ask: "flow",
   trade: "flow",
   move: "rocket",
+  page: "rocket",
+  offer: "rocket",
   call: "rocket",
   sent: "launch",
 };
@@ -83,22 +107,27 @@ export function Experience({
   initialNote?: string; // a link like /?note=a1 opens with that note already picked
   tag?: string; // the ?from= tag on the link, kept with the request
 }) {
-  const starter = door === "first";
+  const linked = start === "pile" ? (findNote(initialNote) ?? null) : null;
+  const linkedFirst = start === "pile" && !linked ? (findFirstNote(initialNote) ?? null) : null;
+  // which reader this is: the switch on the pile, or the note a link opened on
+  const [starter, setStarter] = useState(linkedFirst ? true : linked ? false : door === "first");
   const doorKey: DoorKey = start === "kit" ? "kit" : starter ? "first" : "main";
-  const linked = start === "pile" ? (starter ? null : (findNote(initialNote) ?? null)) : null;
-  const linkedFirst = start === "pile" && starter ? (findFirstNote(initialNote) ?? null) : null;
+  const doorName: Door = starter ? "starting" : "running";
   const entry: Step = start !== "pile" ? "call" : linkedFirst ? "trade" : linked ? (linked.answer ? "trade" : "ask") : "pile";
   const [step, setStep] = useState<Step>(entry);
   const [note, setNote] = useState<Note | null>(linked);
   const [first, setFirst] = useState<FirstNote | null>(linkedFirst);
   // the form asks for a call, or (kit) takes a number for the day the plan opens
-  const [kit, setKit] = useState(start === "kit");
+  const [ask, setAsk] = useState<Ask>(start === "kit" ? "kit" : "call");
+  const kit = ask !== "call";
   const [want, setWant] = useState<Want>("kit");
-  // the four-piece check: what they say is already true
-  const [have, setHave] = useState<string[]>([]);
-  const [checked, setChecked] = useState(false);
   const [answer, setAnswer] = useState(linked?.answer ?? "");
   const [trade, setTrade] = useState<Trade | null>(null);
+  // level one: why they're doing it, then the first four lines of their page
+  const [drive, setDrive] = useState("");
+  const [profile, setProfile] = useState<Profile>({});
+  const [q, setQ] = useState(0); // 0 asks why; 1 to 4 are the lessons of the first part
+  const [typed, setTyped] = useState("");
   const [prefer, setPrefer] = useState<"call" | "text">("text");
   const [time, setTime] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -113,7 +142,7 @@ export function Experience({
   const stepRef = useRef<Step>(entry);
   const moved = useRef(false);
   const tel = caller.phone.replace(/[^\d+]/g, "");
-  const buying = kit && !!offer?.open; // the plan is for sale: a price and a button, not a form
+  const buying = ask === "kit" && !!offer?.open; // the plan is for sale: a price and a button, not a form
 
   const problem = note ? SITE.problems[note.problem] : null;
   const firstPiece = first && first.piece !== "check" ? findPiece(first.piece) : undefined;
@@ -126,17 +155,18 @@ export function Experience({
       : null;
   // a note that already says its answer skips the question
   const path: Step[] = starter || note?.answer ? ["trade", "move"] : ["ask", "trade", "move"];
-  // what comes after a starter's first move: the next three pieces, in order
-  const after =
-    starter && first && trade
-      ? planFor(
-          { door: "starting", trade: trade.key, loud: "what", loudest: "WORK", have: [...(firstPiece ? [firstPiece.key] : []), ...(first.piece === "list" ? ["yes"] : [])] },
-          3,
-        )
-      : [];
-  const part = note?.problem ?? null;
-  const partPieces = part ? piecesOf(part) : [];
-  const rocketStep = step === "move" || step === "call" || step === "sent";
+  // the part of the business their note is about
+  const part: Part | null = note?.problem ?? firstPiece?.part ?? (first ? "WORK" : null);
+  const lesson = q > 0 ? DEMO[q - 1] : null;
+  const choices = lesson && trade ? (lesson.choices?.(doorName, trade) ?? []) : [];
+  const why = findDrive(drive);
+  const pageDone = !!drive && DEMO.every((l) => profile[l.key]);
+
+  // The scene for a step. On a phone the page and the offer are the picture, so the rocket steps aside.
+  const modeFor = useCallback(
+    (s: Step): FieldMode => ((s === "page" || s === "offer") && !window.matchMedia("(min-width: 1024px)").matches ? "flow" : MODE[s]),
+    [],
+  );
 
   // Tell the 3D scene where on the page the rocket should come together.
   const measurePad = useCallback(() => {
@@ -193,7 +223,7 @@ export function Experience({
         if (!api) return settle(false);
         fieldRef.current = api;
         measurePad();
-        api.setMode(MODE[stepRef.current]);
+        api.setMode(modeFor(stepRef.current));
         io = new IntersectionObserver(
           ([entry]) => {
             onScreen = entry.isIntersecting;
@@ -217,7 +247,7 @@ export function Experience({
       api?.dispose();
       fieldRef.current = null;
     };
-  }, [measurePad]);
+  }, [measurePad, modeFor]);
 
   // Which link brought them in, and that they landed at all.
   useEffect(() => {
@@ -234,11 +264,13 @@ export function Experience({
   // Each step: move the scene, and move focus to the new heading.
   useEffect(() => {
     if (step === "move") track("move", doorKey);
+    else if (step === "page") track("page", doorKey);
+    else if (step === "offer") track("offer", doorKey);
     else if (step === "call") track("form", doorKey);
     else if (step === "sent") track("sent", doorKey);
     stepRef.current = step;
     measurePad();
-    fieldRef.current?.setMode(MODE[step]);
+    fieldRef.current?.setMode(modeFor(step));
     if (!moved.current) return; // leave focus alone on first load
     headRef.current?.focus({ preventScroll: true });
     const stage = stageRef.current;
@@ -247,7 +279,42 @@ export function Experience({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       });
     }
-  }, [step, measurePad, doorKey]);
+  }, [step, q, measurePad, modeFor, doorKey]);
+
+  // Keep their page in this browser, so another visit can pick it up.
+  useEffect(() => {
+    if (!trade || (!drive && Object.keys(profile).length === 0)) return;
+    try {
+      window.localStorage.setItem(
+        PAGE_KEY,
+        JSON.stringify({ door: starter ? "first" : "main", note: note?.id ?? "", first: first?.id ?? "", answer, trade: trade.key, drive, profile }),
+      );
+    } catch {}
+  }, [starter, note, first, answer, trade, drive, profile]);
+
+  // …and what an earlier visit left here, read the same careful way the server reads it.
+  const stored = useSyncExternalStore(noStore, readStore, () => "");
+  const kept = useMemo(() => {
+    try {
+      const j = JSON.parse(stored || "null") as Record<string, unknown> | null;
+      const t = j ? findTrade(String(j.trade ?? "")) : undefined;
+      if (!j || !t) return null;
+      const wasStarter = j.door === "first";
+      const saved = readSaved(j, wasStarter ? "starting" : "running", t, DEMO);
+      if (!saved.drive && Object.keys(saved.profile).length === 0) return null;
+      return {
+        starter: wasStarter,
+        trade: t,
+        note: findNote(String(j.note ?? "")) ?? null,
+        first: findFirstNote(String(j.first ?? "")) ?? null,
+        answer: String(j.answer ?? ""),
+        drive: saved.drive ?? "",
+        profile: saved.profile,
+      };
+    } catch {
+      return null;
+    }
+  }, [stored]);
 
   function go(next: Step) {
     moved.current = true;
@@ -288,10 +355,54 @@ export function Experience({
     setFirst(null);
     setAnswer("");
     setTrade(null);
-    setHave([]);
-    setChecked(false);
-    setKit(start === "kit");
+    setDrive("");
+    setProfile({});
+    setQ(0);
+    setTyped("");
+    setAsk(start === "kit" ? "kit" : "call");
     go("pile");
+  }
+
+  // Open one question of level one. The last one starts from a line drafted
+  // out of the first three answers.
+  function openQ(n: number, p: Profile = profile, t: Trade | null = trade, d: Door = doorName) {
+    const l = n > 0 ? DEMO[n - 1] : null;
+    setTyped(l?.kind === "line" && t ? (p[l.key]?.t ?? draftLine(p, d, t)) : "");
+    setQ(n);
+    moved.current = true;
+  }
+
+  function pickDrive(key: string, el: Element) {
+    burstAt(el);
+    engaged();
+    setDrive(key);
+    openQ(1);
+  }
+
+  // One answer, written onto the page. Then the next question.
+  function write(key: string, a: Answer, el?: Element) {
+    if (el) burstAt(el);
+    const next = { ...profile, [key]: a };
+    setProfile(next);
+    if (q < DEMO.length) openQ(q + 1, next);
+    else go("offer");
+  }
+
+  // Pick up the page an earlier visit left in this browser.
+  function resume() {
+    if (!kept) return;
+    engaged();
+    setStarter(kept.starter);
+    setNote(kept.note);
+    setFirst(kept.first);
+    setAnswer(kept.answer);
+    setTrade(kept.trade);
+    setDrive(kept.drive);
+    setProfile(kept.profile);
+    const at = DEMO.findIndex((l) => !kept.profile[l.key]);
+    if (kept.drive && at === -1) return go("offer");
+    openQ(kept.drive ? at + 1 : 0, kept.profile, kept.trade, kept.starter ? "starting" : "running");
+    go("page");
   }
 
   function back() {
@@ -299,18 +410,17 @@ export function Experience({
     else if (step === "trade" && (starter || note?.answer)) reset();
     else if (step === "trade") go("ask");
     else if (step === "move") go("trade");
-    else if (step === "call") go(move ? "move" : "pile");
+    else if (step === "page") {
+      if (q > 0) openQ(q - 1);
+      else go("move");
+    } else if (step === "offer") go("page");
+    else if (step === "call") go(pageDone ? "offer" : move ? "move" : "pile");
   }
 
-  function toForm(asKit: boolean) {
-    setKit(asKit);
+  function toForm(kind: Ask) {
+    setAsk(kind);
     engaged();
     go("call");
-  }
-
-  function toggleHave(key: string) {
-    setChecked(true);
-    setHave((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   }
 
   function onPointer(e: React.PointerEvent<HTMLElement>) {
@@ -339,8 +449,8 @@ export function Experience({
     if (phone.replace(/\D/g, "").length < 7) return setError(SITE.call.errors.phone);
     setBusy(true);
     setError("");
-    // anything they ticked on the board further down the page comes along
-    const board = checked ? null : boardTicks();
+    // anything they ticked on the walk-around board comes along
+    const board = boardTicks();
     try {
       const res = await fetch("/api/leads", {
         method: "POST",
@@ -355,10 +465,12 @@ export function Experience({
           trade: trade?.key ?? board?.trade ?? "",
           said: String(fd.get("said") ?? ""),
           source: start === "kit" ? "kit" : starter ? "first" : start === "call" ? "start" : "home",
-          door,
+          door: starter ? "first" : "main",
           first: first?.id ?? "",
-          have: checked ? have : (board?.have ?? undefined),
-          want: kit ? want : "",
+          have: board?.have ?? undefined,
+          want: ask === "save" ? "save" : kit ? want : "",
+          // level one: why, and the lines of their page so far
+          page: drive || Object.keys(profile).length > 0 ? { drive, profile } : undefined,
           tag: currentTag(),
           website: String(fd.get("website") ?? ""),
         }),
@@ -409,6 +521,15 @@ export function Experience({
   );
 
   const h2 = "font-display font-extrabold tracking-tight text-ink outline-none";
+  const quiet = "font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent";
+  const verdict = starter ? (first ? SITE.first.verdict[first.piece] : null) : (problem?.verdict ?? null);
+
+  function startPage() {
+    engaged();
+    const at = DEMO.findIndex((l) => !profile[l.key]);
+    openQ(!drive ? 0 : at === -1 ? DEMO.length : at + 1);
+    go("page");
+  }
 
   return (
     <section
@@ -447,30 +568,46 @@ export function Experience({
       {nav}
 
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-10 pt-3 sm:px-8 lg:justify-center lg:pb-16 lg:pt-6">
-        <div className="mess-read w-full max-w-[40rem]">
+        <div className={`mess-read w-full max-w-[40rem] ${step === "page" ? "xl:max-w-[51rem]" : ""}`}>
           {step === "pile" && (
             <div key="pile" className="mess-panel">
               <div className="mess-shade">
-              <p className="font-display text-xl font-bold text-ink/85 sm:text-2xl">{starter ? SITE.first.lead : SITE.hero.lead}</p>
-              <h1
-                ref={headRef}
-                tabIndex={-1}
-                className={`${h2} mt-1 text-[clamp(2.6rem,11vw,5.6rem)] leading-[0.95]`}
-              >
-                {(starter ? SITE.first : SITE.hero).question.before}
-                <span className="mess-word">
-                  {(starter ? SITE.first : SITE.hero).question.mark}
-                  <Scribble />
-                </span>
-                {(starter ? SITE.first : SITE.hero).question.after}
-              </h1>
-              <p className="mt-4 flex items-center gap-2 text-base font-semibold text-ink/85 sm:mt-5 sm:text-lg">
-                <span className="animate-nudge text-accent" aria-hidden>
-                  ↓
-                </span>
-                {starter ? SITE.first.hint : SITE.hero.hint}
-              </p>
+                <p className="font-display text-xl font-bold text-ink/85 sm:text-2xl">{starter ? SITE.first.lead : SITE.hero.lead}</p>
+                <h1 ref={headRef} tabIndex={-1} className={`${h2} mt-1 text-[clamp(2.6rem,11vw,5.6rem)] leading-[0.95]`}>
+                  {(starter ? SITE.first : SITE.hero).question.before}
+                  <span className="mess-word">
+                    {(starter ? SITE.first : SITE.hero).question.mark}
+                    <Scribble />
+                  </span>
+                  {(starter ? SITE.first : SITE.hero).question.after}
+                </h1>
+                {/* one door, two kinds of reader */}
+                {SITE.first.open && (
+                  <div className="who mt-4" role="group" aria-label={SITE.who.label}>
+                    <button type="button" aria-pressed={!starter} onClick={() => setStarter(false)}>
+                      {SITE.who.running}
+                    </button>
+                    <button type="button" aria-pressed={starter} onClick={() => setStarter(true)}>
+                      {SITE.who.starting}
+                    </button>
+                  </div>
+                )}
+                <p className="mt-3 flex items-center gap-2 text-base font-semibold text-ink/85 sm:mt-4 sm:text-lg">
+                  <span className="animate-nudge text-accent" aria-hidden>
+                    ↓
+                  </span>
+                  {starter ? SITE.first.hint : SITE.hero.hint}
+                </p>
               </div>
+              {/* a page they started on an earlier visit */}
+              {kept && (
+                <p className="mess-shade mt-3 text-[0.98rem] text-ink/85">
+                  {SITE.page.kept(kept.trade.label)}{" "}
+                  <button type="button" onClick={resume} className={quiet}>
+                    {SITE.page.keptCta} <span aria-hidden>→</span>
+                  </button>
+                </p>
+              )}
               <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
                 {starter
                   ? SITE.first.notes.map((n, i) => (
@@ -486,20 +623,20 @@ export function Experience({
                       </li>
                     ))
                   : SITE.notes.map((n, i) => (
-                  <li key={n.id}>
-                    <button
-                      type="button"
-                      className="scrap"
-                      style={{ "--r": `${TILT[i % TILT.length]}deg`, "--i": i, "--d": DEPTH[i % DEPTH.length] } as React.CSSProperties}
-                      onClick={(e) => pick(n, e.currentTarget)}
-                    >
-                      {n.text}
-                    </button>
-                  </li>
-                ))}
+                      <li key={n.id} className={i === SITE.notes.length - 1 && SITE.notes.length % 2 ? "col-span-2 sm:col-span-1" : undefined}>
+                        <button
+                          type="button"
+                          className="scrap"
+                          style={{ "--r": `${TILT[i % TILT.length]}deg`, "--i": i, "--d": DEPTH[i % DEPTH.length] } as React.CSSProperties}
+                          onClick={(e) => pick(n, e.currentTarget)}
+                        >
+                          {n.text}
+                        </button>
+                      </li>
+                    ))}
                 {/* the last scrap is blank: their mess, in their own words */}
                 <li className="col-span-2 sm:col-span-3">
-                  <button type="button" className="scrap-ghost" onClick={() => toForm(starter)}>
+                  <button type="button" className="scrap-ghost" onClick={() => toForm(starter ? "kit" : "call")}>
                     <span className="text-ink/70">{SITE.hero.skip}</span>
                     <span className="font-bold text-ink">
                       {SITE.hero.skipCta} <span aria-hidden>→</span>
@@ -509,25 +646,10 @@ export function Experience({
               </ul>
               <div className="mess-shade mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-ink/20 pt-4">
                 <p className="text-[0.95rem] leading-snug text-ink/80">{starter ? SITE.first.what : SITE.hero.what}</p>
-                <a
-                  href="#how"
-                  className="whitespace-nowrap text-[0.95rem] font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent"
-                >
+                <a href="#how" className={`whitespace-nowrap text-[0.95rem] ${quiet}`}>
                   {SITE.hero.more} <span aria-hidden>↓</span>
                 </a>
               </div>
-              {/* the other door, kept quiet: each page is for one kind of reader */}
-              {(starter || SITE.first.open) && (
-              <p className="mess-shade mt-3 text-[0.95rem] text-ink/75">
-                {starter ? SITE.first.home.text : SITE.hero.first.text}{" "}
-                <Link
-                  href={starter ? "/" : "/first"}
-                  className="whitespace-nowrap font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4 transition hover:text-accent"
-                >
-                  {starter ? SITE.first.home.cta : SITE.hero.first.cta} <span aria-hidden>→</span>
-                </Link>
-              </p>
-              )}
             </div>
           )}
 
@@ -606,122 +728,208 @@ export function Experience({
             </div>
           )}
 
-          {step === "move" && move && starter && first && (
+          {step === "move" && move && verdict && (
             <div key="move" className="mess-panel">
               {topBar}
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(1.9rem,7.6vw,3rem)] leading-[1.02]`}>
-                {SITE.first.verdict[first.piece].before}
+                {verdict.before}
                 <span className="mess-word">
-                  {SITE.first.verdict[first.piece].mark}
+                  {verdict.mark}
                   <Scribble />
                 </span>
-                {SITE.first.verdict[first.piece].after}
+                {verdict.after}
               </h2>
-              <p className="mb-7 mt-3 max-w-md text-[1.05rem] leading-snug text-ink/80">{first.line}</p>
+              <p className="mb-7 mt-3 max-w-md text-[1.05rem] leading-snug text-ink/80">{starter ? first?.line : note?.line}</p>
               {moveCard}
-              {firstPiece?.first && <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/75">{firstPiece.first}</p>}
-              {after.length > 0 && (
-                <div className="mt-8 max-w-md">
-                  <p className="eyebrow">{SITE.first.plan}</p>
-                  <ol className="mt-3 space-y-2">
-                    {after.map((w) => (
-                      <li key={w.piece.key} className="flex gap-3 text-[1rem] leading-snug text-ink/85">
-                        <span className="font-display font-extrabold text-accent">{w.week + 1}</span>
-                        <span>
-                          <span className="font-semibold text-ink">{w.piece.name}.</span> {w.piece.done}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
+              {starter && firstPiece?.first && <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/75">{firstPiece.first}</p>}
+
+              {/* the two roads, for this part of their business */}
+              {part && (
+                <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
+                  <div className="road" data-road="same">
+                    <p className="eyebrow">{SITE.page.stakes.same}</p>
+                    <p className="mt-1.5 text-[0.98rem] leading-snug">{STAKES[part].same}</p>
+                  </div>
+                  <div className="road" data-road="ahead">
+                    <p className="eyebrow">{SITE.page.stakes.ahead}</p>
+                    <p className="mt-1.5 text-[0.98rem] font-semibold leading-snug text-ink">{STAKES[part].ahead}</p>
+                  </div>
                 </div>
               )}
-              <p className="mt-8 max-w-md text-[1.02rem] leading-snug text-ink">{SITE.first.next}</p>
-              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-                {offer?.open ? (
-                  <>
-                    <Link href="/kit" className="btn btn-primary btn-big">
-                      {SITE.first.ctaOpen} <span aria-hidden>→</span>
-                    </Link>
-                    <p className="text-sm font-medium text-ink/75">{SITE.first.ctaOpenNote(offer.price)}</p>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" className="btn btn-primary btn-big" onClick={() => toForm(true)}>
-                      {SITE.first.cta} <span aria-hidden>→</span>
-                    </button>
-                    <p className="text-sm font-medium text-ink/75">{SITE.first.ctaNote}</p>
-                  </>
-                )}
+
+              <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+                <button type="button" className="btn btn-primary btn-big" onClick={startPage}>
+                  {SITE.page.cta} <span aria-hidden>→</span>
+                </button>
+                <p className="text-sm font-medium text-ink/75">{SITE.page.ctaNote}</p>
               </div>
+              {!starter && (
+                <p className="mt-4 text-[0.98rem] text-ink/80">
+                  {SITE.page.or}{" "}
+                  <button type="button" onClick={() => toForm("call")} className={quiet}>
+                    {SITE.move.cta} <span aria-hidden>→</span>
+                  </button>
+                </p>
+              )}
               <button
                 type="button"
                 onClick={reset}
-                className="mt-6 text-sm font-semibold text-sub underline decoration-line decoration-2 underline-offset-4 transition hover:text-ink"
+                className="mt-6 block text-sm font-semibold text-sub underline decoration-line decoration-2 underline-offset-4 transition hover:text-ink"
               >
                 {SITE.move.again}
               </button>
             </div>
           )}
 
-          {step === "move" && move && note && problem && (
-            <div key="move" className="mess-panel">
-              {topBar}
-              <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(1.9rem,7.6vw,3rem)] leading-[1.02]`}>
-                {problem.verdict.before}
-                <span className="mess-word">
-                  {problem.verdict.mark}
-                  <Scribble />
-                </span>
-                {problem.verdict.after}
-              </h2>
-              <p className="mb-7 mt-3 max-w-md text-[1.05rem] leading-snug text-ink/80">{note.line}</p>
-              {moveCard}
-              <p className="mt-8 max-w-md text-[1.02rem] leading-snug text-ink">{SITE.move.next}</p>
-              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <button type="button" className="btn btn-primary btn-big" onClick={() => toForm(false)}>
-                  {SITE.move.cta} <span aria-hidden>→</span>
+          {/* level one: why, then four questions that write the first quarter of their page */}
+          {step === "page" && trade && (
+            <div key="page" className="mess-panel" data-in="dive">
+              <div className="mb-5 flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={back}
+                  className="-ml-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-sub transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  ← {SITE.move.back}
                 </button>
-                <p className="text-sm font-medium text-ink/75">{SITE.move.ctaNote}</p>
+                <div className="flex gap-1.5" aria-hidden>
+                  {Array.from({ length: DEMO.length + 1 }, (_, n) => (
+                    <span key={n} className={`h-1.5 rounded-full transition-all ${n <= q ? "w-7 bg-accent" : "w-3 bg-ink/25"}`} />
+                  ))}
+                </div>
               </div>
+              <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,23rem)] xl:items-start">
+                <div>
+                  <p className="eyebrow">{SITE.page.level}</p>
+                  <h2 ref={headRef} tabIndex={-1} className={`${h2} mt-2 text-[clamp(1.75rem,7vw,2.6rem)] leading-[1.04]`}>
+                    {lesson ? lesson.ask(doorName, trade) : DRIVE_ASK}
+                  </h2>
+                  {lesson && <p className="mt-2 max-w-md text-[0.98rem] leading-snug text-ink/75">{lesson.says}</p>}
 
-              {/* the gap, for the part they tapped: a list they tick, never a score */}
-              {part && (
-                <div className="mt-9 border-t border-ink/15 pt-6">
-                  <p className="font-display text-[1.35rem] font-bold leading-tight text-ink">{SITE.check.title(PART_NAME[part].toLowerCase())}</p>
-                  <p className="mt-1 text-sm font-medium text-ink/75">{SITE.check.hint}</p>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {partPieces.map((p) => (
-                      <button key={p.key} type="button" className="pick" aria-pressed={have.includes(p.key)} onClick={() => toggleHave(p.key)}>
-                        {p.have}
-                      </button>
-                    ))}
-                  </div>
-                  {checked && (
-                    <p className="mt-4 text-[1rem] leading-snug text-ink" aria-live="polite">
-                      {have.length === partPieces.length ? (
-                        SITE.check.all
-                      ) : (
-                        <>
-                          <span className="font-bold">{SITE.check.some(have.length)}</span> Not yet:{" "}
-                          {partPieces
-                            .filter((p) => !have.includes(p.key))
-                            .map((p) => p.name)
-                            .join(" · ")}
-                          . <span className="text-ink/75">{SITE.check.plan}</span>
-                        </>
+                  {!lesson && (
+                    <div className="mt-5 grid gap-2.5">
+                      {DRIVES.map((d) => (
+                        <button key={d.key} type="button" className="opt" aria-pressed={drive === d.key} onClick={(e) => pickDrive(d.key, e.currentTarget)}>
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {lesson?.kind === "choice" && (
+                    <>
+                      <div className="mt-5 grid gap-2.5">
+                        {choices.map((c) => (
+                          <button
+                            key={c.key}
+                            type="button"
+                            className="opt"
+                            aria-pressed={profile[lesson.key]?.c === c.key}
+                            onClick={(e) => write(lesson.key, { c: c.key, t: c.label }, e.currentTarget)}
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                      {lesson.own && (
+                        <form
+                          className="mt-3 flex gap-2"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const t = cleanLine(typed);
+                            if (t) write(lesson.key, { t });
+                          }}
+                        >
+                          <input
+                            value={typed}
+                            onChange={(e) => setTyped(e.target.value)}
+                            maxLength={120}
+                            placeholder={lesson.own}
+                            aria-label={lesson.own}
+                            autoComplete="off"
+                            className="input !py-3 !text-base"
+                          />
+                          <button type="submit" disabled={!typed.trim()} className="btn btn-ghost shrink-0 disabled:opacity-50">
+                            {SITE.page.own}
+                          </button>
+                        </form>
                       )}
-                    </p>
+                    </>
+                  )}
+
+                  {lesson?.kind === "line" && (
+                    <form
+                      className="mt-5"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const t = cleanLine(typed);
+                        if (t) write(lesson.key, { t });
+                      }}
+                    >
+                      <textarea
+                        value={typed}
+                        onChange={(e) => setTyped(e.target.value)}
+                        rows={4}
+                        maxLength={120}
+                        aria-label={lesson.label}
+                        className="sheet-input sheet-hand"
+                      />
+                      <button type="submit" disabled={!typed.trim()} className="btn btn-primary btn-big mt-4 disabled:opacity-60">
+                        {SITE.page.lineDone} <span aria-hidden>→</span>
+                      </button>
+                    </form>
                   )}
                 </div>
-              )}
+                <BusinessPage work={trade.label} profile={profile} drive={drive} active={lesson?.key ?? null} open={[DEMO_PART]} only={DEMO_PART} />
+              </div>
+            </div>
+          )}
 
-              <button
-                type="button"
-                onClick={reset}
-                className="mt-6 text-sm font-semibold text-sub underline decoration-line decoration-2 underline-offset-4 transition hover:text-ink"
-              >
-                {SITE.move.again}
-              </button>
+          {/* level one done: the two roads, and the ways to keep going */}
+          {step === "offer" && trade && (
+            <div key="offer" className="mess-panel">
+              {topBar}
+              <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.2rem,9vw,3.8rem)] leading-[0.98]`}>
+                {SITE.offer.title.before}
+                <span className="mess-word">
+                  {SITE.offer.title.mark}
+                  <Scribble />
+                </span>
+                {SITE.offer.title.after}
+              </h2>
+              {profile.line && <p className="sheet sheet-hand mt-7 max-w-xl !px-4 !py-3 text-[1.75rem]">{profile.line.t}</p>}
+              <p className="mt-6 max-w-xl text-[1.05rem] leading-snug text-ink/85">{SITE.offer.sub}</p>
+
+              <h3 className="mt-7 font-display text-[1.3rem] font-bold leading-tight text-ink">{ROAD.title}</h3>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                <div className="road" data-road="same">
+                  <p className="eyebrow">{ROAD.same}</p>
+                  <p className="mt-1.5 text-[0.98rem] leading-snug">{why?.same ?? STAKES[DEMO_PART].same}</p>
+                </div>
+                <div className="road" data-road="ahead">
+                  <p className="eyebrow">{ROAD.ahead}</p>
+                  <p className="mt-1.5 text-[0.98rem] font-semibold leading-snug text-ink">{why?.ahead ?? STAKES[DEMO_PART].ahead}</p>
+                </div>
+              </div>
+
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <button type="button" className="btn btn-primary btn-big justify-center" onClick={() => toForm("kit")}>
+                  {offer?.open ? SITE.offer.solo(offer.price) : SITE.offer.closed} <span aria-hidden>→</span>
+                </button>
+                {!starter && (
+                  <button type="button" className="btn btn-ghost btn-big justify-center" onClick={() => toForm("call")}>
+                    {SITE.offer.coach}
+                  </button>
+                )}
+              </div>
+              {offer?.open ? (
+                <button type="button" onClick={() => toForm("save")} className={`mt-4 text-[0.98rem] ${quiet}`}>
+                  {SITE.offer.save}
+                </button>
+              ) : (
+                <p className="mt-3 max-w-xl text-sm text-ink/75">{SITE.offer.closedNote}</p>
+              )}
+              <p className="mt-6 max-w-xl text-sm leading-relaxed text-ink/65">{ROAD.fine}</p>
             </div>
           )}
 
@@ -751,9 +959,9 @@ export function Experience({
             <form key="call" className="mess-panel" onSubmit={submit} noValidate>
               {start === "pile" && topBar}
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.2rem,9vw,4rem)] leading-[0.98]`}>
-                {kit ? SITE.kit.title : SITE.call.title}
+                {ask === "save" ? SITE.offer.saveTitle : kit ? SITE.kit.title : SITE.call.title}
               </h2>
-              <p className="mt-3 text-lg text-ink/80">{kit ? SITE.kit.sub : SITE.call.sub}</p>
+              <p className="mt-3 text-lg text-ink/80">{ask === "save" ? SITE.offer.saveSub : kit ? SITE.kit.sub : SITE.call.sub}</p>
 
               {caller.name && (
                 <div className="mt-5 flex items-center gap-3">
@@ -793,7 +1001,7 @@ export function Experience({
                 </label>
               )}
 
-              {kit ? (
+              {ask === "save" ? null : kit ? (
                 <div className="mt-4 grid grid-cols-2 gap-2.5" role="group" aria-label={SITE.kit.title}>
                   {(["kit", "talk"] as const).map((k) => (
                     <button
@@ -854,9 +1062,9 @@ export function Experience({
               )}
 
               <button type="submit" disabled={busy} className="btn btn-primary btn-big mt-6 w-full justify-center disabled:opacity-60 sm:w-auto">
-                {busy ? SITE.call.sending : kit ? SITE.kit.submit : SITE.call.submit} {!busy && <span aria-hidden>→</span>}
+                {busy ? SITE.call.sending : ask === "save" ? SITE.offer.saveSubmit : kit ? SITE.kit.submit : SITE.call.submit} {!busy && <span aria-hidden>→</span>}
               </button>
-              <p className="mt-3 text-sm text-ink/75">{kit ? SITE.kit.fine : `${caller.name ? "" : `${SITE.call.who} `}${SITE.call.fine}`}</p>
+              <p className="mt-3 text-sm text-ink/75">{ask === "save" ? SITE.offer.saveFine : kit ? SITE.kit.fine : `${caller.name ? "" : `${SITE.call.who} `}${SITE.call.fine}`}</p>
               <p className="mt-1 text-xs leading-relaxed text-ink/60">
                 {SITE.call.consent}{" "}
                 <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
@@ -897,7 +1105,7 @@ export function Experience({
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.6rem,11vw,5rem)] leading-[0.95]`}>
                 {SITE.sent.title(firstName)}
               </h2>
-              <p className="mt-4 text-xl text-ink/85">{kit ? (want === "talk" ? SITE.kit.sentTalk : SITE.kit.sent) : SITE.sent.line(prefer)}</p>
+              <p className="mt-4 text-xl text-ink/85">{ask === "save" ? SITE.offer.saveSent : kit ? (want === "talk" ? SITE.kit.sentTalk : SITE.kit.sent) : SITE.sent.line(prefer)}</p>
               {caller.bookingUrl && !kit && (
                 <a href={caller.bookingUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-big mt-6">
                   {SITE.sent.book} <span aria-hidden>→</span>
@@ -929,13 +1137,13 @@ export function Experience({
           )}
         </div>
 
-        {/* where the rocket assembles: beside the panel on wide screens, under it on phones */}
+        {/* where the rocket assembles: beside the panel on wide screens; on a phone, above it, where it can be seen */}
         <div
           ref={padRef}
           aria-hidden
-          className={`pointer-events-none w-full shrink-0 ${
-            rocketStep ? "mt-4 h-64" : "h-0"
-          } lg:absolute lg:inset-y-[7%] lg:right-6 lg:mt-0 lg:h-auto lg:w-[34%]`}
+          className={`pointer-events-none order-first w-full shrink-0 ${
+            step === "move" || step === "sent" ? "h-40" : step === "call" ? "h-24" : "h-0"
+          } lg:absolute lg:inset-y-[7%] lg:right-6 lg:order-none lg:h-auto lg:w-[34%] ${step === "page" ? "xl:w-[20%]" : ""}`}
         />
       </div>
     </section>

@@ -2,7 +2,7 @@
 // and a count of the steps people reach. Counts only. Nothing here identifies
 // anyone, and nothing is stored beyond the tab they have open.
 
-export type Step = "land" | "tap" | "move" | "board" | "form" | "sent" | "call";
+export type Step = "land" | "tap" | "move" | "page" | "offer" | "board" | "form" | "sent" | "call";
 export type DoorKey = "main" | "first" | "kit";
 
 const store = () => {

@@ -811,9 +811,41 @@ export function rankAll(i: Intake, placedNow: Iterable<string>, builtHere = 0): 
   return out;
 }
 
+// The six weeks: four parts in a fixed order (the work first, awareness last),
+// one move from each, then the two-week push. After that it's one move a
+// week, in whatever order the board says.
+export const COURSE: Part[] = ["WORK", "MONEY", "MEETINGS", "AWARENESS"];
+
+// Which stretch a plan is on once `builtHere` moves are done: the four parts
+// in order, then the push, then (null) whatever is next.
+export function stageOf(builtHere: number): Part | "LAUNCH" | null {
+  return builtHere < COURSE.length ? COURSE[builtHere] : builtHere === COURSE.length ? "LAUNCH" : null;
+}
+
+// The pieces on offer for the stretch they're on, best first.
+export function staged(i: Intake, placedNow: Iterable<string>, builtHere = 0): Suggestion[] {
+  const all = rankAll(i, placedNow, builtHere);
+  const stage = stageOf(builtHere);
+  if (!stage) return all;
+  const placed = placedFor({ ...i, have: [] }, placedNow);
+  const off = new Set(i.skip ?? []);
+  const rest = all.filter((s) => s.piece.key !== LAUNCH.key);
+  if (stage === "LAUNCH") {
+    return placed.has(LAUNCH.key) || off.has(LAUNCH.key) ? rest : [{ piece: LAUNCH, because: reason(LAUNCH.key, i) }, ...rest];
+  }
+  const ready = (s: Suggestion) => needsOf(s.piece.key, i.door).every((n) => placed.has(n));
+  let mine = rest.filter((s) => s.piece.part === stage);
+  // not paid yet: the week for meetings is the week they ask one person
+  if (i.door === "starting" && stage === "MEETINGS") mine = [...rest.filter((s) => s.piece.key === "yes"), ...mine];
+  // what can be done now comes before what leans on something missing
+  mine = [...mine.filter(ready), ...mine.filter((s) => !ready(s))];
+  // a part that's already whole: the best of the rest
+  return mine.length ? mine : rest;
+}
+
 // What the client is offered: the next piece in line, and one quick win.
 export function nextTwo(i: Intake, placedNow: Iterable<string>, builtHere = 0): Suggestion[] {
-  const all = rankAll(i, placedNow, builtHere);
+  const all = staged(i, placedNow, builtHere);
   if (!all.length) return [];
   const placed = placedFor({ ...i, have: [] }, placedNow);
   const line = all[0];
@@ -1016,7 +1048,7 @@ export function planFor(i: Intake, weeks: number): PlannedWeek[] {
   const spanOf = (s: Suggestion) => (s.piece.key === "launch" ? 2 : 1);
   while (week <= weeks) {
     // a push never starts in the last week: there'd be no room to finish it
-    const next = rankAll(i, placed, out.length).find((s) => week + spanOf(s) - 1 <= weeks);
+    const next = staged(i, placed, out.length).find((s) => week + spanOf(s) - 1 <= weeks);
     if (!next) break;
     const span = spanOf(next);
     out.push({ ...next, week, weeks: span });

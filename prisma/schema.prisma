@@ -126,6 +126,9 @@ model Lead {
   have         String? // board pieces they ticked as already true, comma-separated
   tag          String? // the ?from= tag on the link that brought them in
   clientId     String? // the client they became
+  // Level one on the site: why they're doing it and the first lines of their
+  // page ({ drive, profile }), read back through lib/course.ts → readSaved.
+  answers      Json?
 }
 
 // Things the owner sets from Mission Control instead of in code: who calls,
