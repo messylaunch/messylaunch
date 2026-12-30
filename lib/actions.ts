@@ -11,7 +11,7 @@ import { ALL_KEYS, LAUNCH, PART_NAME, findPiece, launchReady, tradeOrOther } fro
 import { createPlanProject } from "./plan-store";
 import { buildSample, isSample, removeSamples } from "./sample";
 import { RULES, findDrive, findLesson, readAnswer } from "./course";
-import { intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
+import { LOG_KEEP, intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
 import { fmtDate } from "./meta";
 
 function revalidateAll() {
@@ -695,6 +695,34 @@ export async function markNotificationsRead() {
     data: { readAt: new Date() },
     where: { userId: user.id, readAt: null },
   });
+  revalidateAll();
+}
+
+// "Done for today": two lines, what they did and what's next. One note a day
+// (a second one the same day replaces the first). A coached client's coach
+// hears about it; someone on their own just gets it back tomorrow.
+export async function logDay(formData: FormData) {
+  const projectId = String(formData.get("projectId"));
+  const { user, parties } = await requireParticipant(projectId);
+  if (user.id !== parties.clientUserId) return;
+  const plan = readPlan(parties.project.plan);
+  if (!plan || !plan.intakeAt) return;
+
+  const line = (name: string) => String(formData.get(name) ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const did = line("did");
+  const next = line("next");
+  if (!did && !next) return;
+  const on = new Date().toISOString().slice(0, 10);
+  const log = [...plan.log.filter((n) => n.on !== on), { on, did, next }].slice(-LOG_KEEP);
+  await db.project.update({ where: { id: projectId }, data: { plan: { ...plan, log } } });
+
+  if (plan.mode === "COACHED" && !plan.log.some((n) => n.on === on)) {
+    await notify([parties.adminId], (userId) => ({
+      title: `📓 ${parties.clientName} checked in`,
+      body: [did && `Did: ${did}`, next && `Next: ${next}`].filter(Boolean).join(" · ").slice(0, 180),
+      href: parties.hrefFor(userId),
+    }));
+  }
   revalidateAll();
 }
 

@@ -943,7 +943,8 @@ export function Experience({
               <a href={offer.payUrl} className="btn btn-primary btn-big mt-7 w-full justify-center sm:w-auto" onClick={() => track("sent", doorKey)}>
                 {SITE.kit.open.buy(offer.price)} <span aria-hidden>→</span>
               </a>
-              <p className="mt-3 text-[0.98rem] font-medium text-ink/85">{SITE.kit.open.once}</p>
+              <p className="mt-3 text-[0.98rem] font-medium text-ink/85">{offer.yearly ? SITE.kit.open.yearly : SITE.kit.open.once}</p>
+              {offer.note && <p className="mt-1 text-[0.98rem] text-ink/80">{offer.note}</p>}
               {offer.refundDays > 0 && <p className="mt-1 text-[0.98rem] text-ink/80">{SITE.kit.open.refund(offer.refundDays)}</p>}
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink/70">{SITE.kit.open.after}</p>
               <p className="mt-6 text-[0.95rem] text-ink/75">

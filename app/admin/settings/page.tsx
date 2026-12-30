@@ -30,11 +30,13 @@ export default async function SettingsPage({
   const one = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : "");
   const s = await getSettings();
   const caller = callerOf(s);
-  const [rawPay, rawOpen, rawRefund, rawPrice] = await Promise.all([
+  const [rawPay, rawOpen, rawRefund, rawPrice, rawPeriod, rawNote] = await Promise.all([
     getSettingRaw("kitPayUrl"),
     getSettingRaw("kitOpen"),
     getSettingRaw("kitRefundDays"),
     getSettingRaw("kitPrice"),
+    getSettingRaw("kitPeriod"),
+    getSettingRaw("kitNote"),
   ]);
 
   return (
@@ -120,7 +122,20 @@ export default async function SettingsPage({
           <label className="block">
             <span className={label}>Price</span>
             <input name="kitPrice" maxLength={20} defaultValue={rawPrice} autoComplete="off" className="input" placeholder="$100" />
-            <p className={hint}>Exactly as it should read on the page. One payment.</p>
+            <p className={hint}>Just the amount, like $29.99.</p>
+          </label>
+          <label className="block">
+            <span className={label}>How it&apos;s charged</span>
+            <select name="kitPeriod" defaultValue={rawPeriod === "year" ? "year" : ""} className="input">
+              <option value="">One payment</option>
+              <option value="year">Once a year</option>
+            </select>
+            <p className={hint}>Once a year reads as &ldquo;$29.99 a year&rdquo; everywhere. Set your payment link up the same way.</p>
+          </label>
+          <label className="block sm:col-span-2">
+            <span className={label}>A line under the price (optional)</span>
+            <input name="kitNote" maxLength={120} defaultValue={rawNote} autoComplete="off" className="input" placeholder="This price holds through January." />
+            <p className={hint}>Shown exactly as you type it. Only say what&apos;s true.</p>
           </label>
           <label className="block">
             <span className={label}>Money back within (days)</span>

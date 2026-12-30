@@ -45,6 +45,7 @@ export async function GET(req: Request) {
     const step = cur?.section?.items.find((i) => i.type === "ASSIGNMENT" && !i.completedAt)?.title;
     const part = state.stage && state.stage !== "LAUNCH" ? PART_NAME[state.stage] : null;
     const why = findDrive(plan.drive);
+    const said = plan.log[plan.log.length - 1]?.next; // what they told us was next, last time they checked in
     const note = cur
       ? { title: `📌 Your day: ${cur.piece.name}`, body: step ? `Next small step: ${step}` : "Turn in what you have. Rough beats perfect." }
       : state.lessonsLeft && part
@@ -59,7 +60,7 @@ export async function GET(req: Request) {
     await db.project.update({ where: { id: p.id }, data: { plan: { ...plan, nudgedOn: today } } });
     await notify([parties.clientUserId], (userId) => ({
       title: note.title,
-      body: why ? `${note.body} You're here for ${why.short}.` : note.body,
+      body: [note.body, said && `Last time you said next: ${said}.`, why && `You're here for ${why.short}.`].filter(Boolean).join(" ").slice(0, 240),
       href: parties.hrefFor(userId),
     }));
     sent++;

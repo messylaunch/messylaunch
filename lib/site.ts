@@ -511,6 +511,7 @@ export const SITE = {
       sub: "One piece a week: the why, the small steps, and a check before you move on. No calls. Start this week.",
       buy: (price: string) => `Get the plan · ${price}`,
       once: "One payment. Go at your own pace.",
+      yearly: "One payment a year. Go at your own pace.",
       refund: (days: number) => `Not for you? Tell us inside ${days} days and you get it all back.`,
       after: `After you pay, you tell us your name and number and we text you your login. Within ${CALL.replyWithin}, usually much sooner.`,
       talk: "Rather talk to a person first?",
@@ -768,7 +769,7 @@ export const SITE = {
     ctaNote: "The do-it-yourself plan isn't open yet. One text when it is.",
     // once the plan can be bought, the same button sells it
     ctaOpen: "Do these three weeks",
-    ctaOpenNote: (price: string) => `The plan, on your own. ${price}, one payment.`,
+    ctaOpenNote: (price: string, yearly = false) => `The plan, on your own. ${price}${yearly ? "." : ", one payment."}`,
     home: { text: "Already have customers?", cta: "This way" },
     examplesTitle: "What the first weeks could look like.",
     // a community, a course, a product: all real, all later

@@ -105,8 +105,9 @@ export default async function KitPage({ searchParams }: { searchParams: Promise<
               <h2 className="font-display text-[clamp(2.6rem,11vw,5.4rem)] font-extrabold leading-[0.92] tracking-tight">{close.title}</h2>
               {kit.open && (
                 <p className="mt-4 text-xl font-medium">
-                  {open.once}
+                  {kit.yearly ? open.yearly : open.once}
                   {kit.refundDays > 0 ? ` ${open.refund(kit.refundDays)}` : ""}
+                  {kit.note ? ` ${kit.note}` : ""}
                 </p>
               )}
             </div>

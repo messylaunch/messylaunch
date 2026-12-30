@@ -56,6 +56,8 @@ export async function saveOffer(formData: FormData) {
     kitPrice: price,
     kitPayUrl: httpsUrl(pay),
     kitRefundDays: days > 0 && days <= 365 ? String(days) : "",
+    kitPeriod: formData.get("kitPeriod") === "year" ? "year" : "",
+    kitNote: text(formData, "kitNote", 120),
     kitOpen: open ? "1" : "",
     coachPrice: money(text(formData, "coachPrice", 40)),
   });

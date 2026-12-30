@@ -49,9 +49,14 @@ export type PlanData = Intake & {
   day: string | null; // their Messy Launch day (RULES.day)
   nudge: string | null; // how to remind them (RULES.nudge)
   nudgedOn: string | null; // the last day a reminder went out (YYYY-MM-DD), so it's once a day at most
+  log: DayNote[]; // "done for today": what they did and what's next, newest last
   startedAt: string;
   intakeAt: string | null; // null until they've told us where things stand
 };
+
+// One "done for today" note. `on` is the day (YYYY-MM-DD).
+export type DayNote = { on: string; did: string; next: string };
+export const LOG_KEEP = 60;
 
 export const MAP_KEY = "map"; // the "start here" section
 
@@ -87,6 +92,7 @@ export function newPlan(mode: PlanMode, trade: string | null | undefined): PlanD
     day: null,
     nudge: null,
     nudgedOn: null,
+    log: [],
     startedAt: new Date().toISOString(),
     intakeAt: null,
   };
@@ -112,6 +118,13 @@ export function readPlan(json: unknown): PlanData | null {
     day: RULES.day.choices.some((c) => c.key === j.day) ? (j.day as string) : null,
     nudge: RULES.nudge.choices.some((c) => c.key === j.nudge) ? (j.nudge as string) : null,
     nudgedOn: /^\d{4}-\d{2}-\d{2}$/.test(text(j.nudgedOn, 10)) ? text(j.nudgedOn, 10) : null,
+    log: (Array.isArray(j.log) ? j.log : [])
+      .map((n: unknown) => {
+        const r = (n && typeof n === "object" ? n : {}) as Record<string, unknown>;
+        return { on: text(r.on, 10), did: text(r.did, 200), next: text(r.next, 200) };
+      })
+      .filter((n: DayNote) => /^\d{4}-\d{2}-\d{2}$/.test(n.on) && (n.did || n.next))
+      .slice(-LOG_KEEP),
     loud: LOUD.some((l) => l.key === j.loud) ? (j.loud as string) : undefined,
     loudest: PARTS.includes(j.loudest as Part) ? (j.loudest as Part) : null,
     found: FOUND.includes(j.found as string) ? (j.found as string) : undefined,

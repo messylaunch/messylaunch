@@ -15,6 +15,7 @@ import { OFFER, SITE } from "@/lib/site";
 import { Intake } from "./Intake";
 import { LessonRun } from "./LessonRun";
 import { QuickHelp } from "./QuickHelp";
+import { DayLog } from "./DayLog";
 import { ScrollHere } from "./ScrollHere";
 import { StartCard } from "./StartCard";
 
@@ -110,6 +111,23 @@ export function PlanView({ projectId, state, coach, clientId, first }: Shared & 
       ) : (
         <PickNext {...shared} solo={solo} />
       )}
+
+      {/* wins: one stamp per piece put in place, in the order it happened */}
+      {state.weeks.some((w) => w.task.status === "APPROVED") && (
+        <ul className="flex flex-wrap gap-x-3 gap-y-3" aria-label="In place so far">
+          {state.weeks
+            .filter((w) => w.task.status === "APPROVED")
+            .map((w) => (
+              <li key={w.task.id} className="stamp">
+                <small>In place · week {w.week}</small>
+                {w.piece.name}
+              </li>
+            ))}
+        </ul>
+      )}
+
+      {/* done for today */}
+      {!state.needsIntake && <DayLog projectId={projectId} log={plan.log} coach={coach} first={first} />}
 
       {/* their page */}
       {!state.needsIntake && (

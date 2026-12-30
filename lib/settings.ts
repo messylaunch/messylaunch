@@ -20,6 +20,8 @@ export const SETTING_KEYS = [
   "kitPrice", // "$100"
   "kitPayUrl", // where the Buy button goes (a payment link)
   "kitRefundDays", // "30", or empty for no refund line
+  "kitPeriod", // "year" when the price is charged once a year; empty for one payment
+  "kitNote", // one optional line under the price, in the owner's words
   "coachPrice", // shown on the "with a coach" card; empty hides it
   "callsOpenUntil", // ISO time; instant calls are on until then
 ] as const;
@@ -32,7 +34,7 @@ export type Settings = {
   publicPhone: string;
   bookingUrl: string;
   videoUrl: string;
-  kit: { open: boolean; price: string; payUrl: string; refundDays: number };
+  kit: KitOffer;
   coachPrice: string;
   callsOpenUntil: Date | null;
 };
@@ -44,7 +46,7 @@ const EMPTY: Settings = {
   publicPhone: CALL.phone,
   bookingUrl: CALL.bookingUrl,
   videoUrl: "",
-  kit: { open: false, price: OFFER.solo.price, payUrl: "", refundDays: 0 },
+  kit: { open: false, price: OFFER.solo.price, payUrl: "", refundDays: 0, yearly: false, note: "" },
   coachPrice: OFFER.coach.price,
   callsOpenUntil: null,
 };
@@ -77,7 +79,9 @@ async function rows(): Promise<Map<string, { value: string; updatedAt: Date }>> 
 export const getSettings = cache(async (): Promise<Settings> => {
   const m = await rows();
   const v = (k: SettingKey) => m.get(k)?.value ?? "";
-  const price = v("kitPrice") || EMPTY.kit.price;
+  const yearly = v("kitPeriod") === "year";
+  // the price as it reads on every page: "$29.99 a year" when it renews
+  const price = (v("kitPrice") || EMPTY.kit.price) + (yearly && v("kitPrice") ? " a year" : "");
   const payUrl = httpsUrl(v("kitPayUrl"));
   const until = v("callsOpenUntil") ? new Date(v("callsOpenUntil")) : null;
   const refund = Math.round(Number(v("kitRefundDays")));
@@ -89,7 +93,7 @@ export const getSettings = cache(async (): Promise<Settings> => {
     bookingUrl: httpsUrl(v("bookingUrl")) || EMPTY.bookingUrl,
     videoUrl: httpsUrl(v("videoUrl")),
     // open only when there is a price to show AND somewhere to pay
-    kit: { open: v("kitOpen") === "1" && !!price && !!payUrl, price, payUrl, refundDays: refund > 0 && refund <= 365 ? refund : 0 },
+    kit: { open: v("kitOpen") === "1" && !!price && !!payUrl, price, payUrl, refundDays: refund > 0 && refund <= 365 ? refund : 0, yearly, note: v("kitNote") },
     coachPrice: v("coachPrice") || EMPTY.coachPrice,
     callsOpenUntil: until && !Number.isNaN(until.getTime()) ? until : null,
   };
@@ -125,6 +129,7 @@ export function callerOf(s: Settings): Caller {
   };
 }
 
-export type KitOffer = { open: boolean; price: string; payUrl: string; refundDays: number };
+// yearly: the price renews once a year. note: one line the owner typed, shown under the price as written.
+export type KitOffer = { open: boolean; price: string; payUrl: string; refundDays: number; yearly: boolean; note: string };
 
 export const callsOpen = (s: Settings, now = Date.now()) => !!s.callsOpenUntil && s.callsOpenUntil.getTime() > now;
