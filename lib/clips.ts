@@ -26,6 +26,43 @@ export const CLIPS = {
       { art: "roads", say: "Same business, four months on. One version still a mess. One isn't.", ms: 5600 },
     ],
   },
+  // the start of each part inside the plan: about fifteen seconds each
+  WORK: {
+    key: "WORK",
+    title: "The work",
+    beats: [
+      { art: "pile", say: "You do a lot of things. A stranger can only buy one." },
+      { art: "page", say: "Four taps: who it's for, what they worry about, the one thing, your line." },
+      { art: "send", say: "Then one play this week. You pick it." },
+    ],
+  },
+  MONEY: {
+    key: "MONEY",
+    title: "Money",
+    beats: [
+      { art: "raise", say: "A $100 job that costs $80 leaves $20. Charge $120 and you keep double.", ms: 6200 },
+      { art: "page", say: "Four taps: what a job costs, what you charge, how it feels, when you're paid." },
+      { art: "send", say: "Then one play this week, on the number." },
+    ],
+  },
+  MEETINGS: {
+    key: "MEETINGS",
+    title: "Meetings",
+    beats: [
+      { art: "tap", say: "People ask. Then nothing. Usually they're busy, not saying no." },
+      { art: "page", say: "Four taps: how they book, your answer to “how much?”, what happens after." },
+      { art: "send", say: "Then one play this week: one message, to someone who already asked." },
+    ],
+  },
+  AWARENESS: {
+    key: "AWARENESS",
+    title: "Awareness",
+    beats: [
+      { art: "send", say: "The quickest attention is people who already know you." },
+      { art: "page", say: "Four taps: who you can text, who sends you work, the question you always get." },
+      { art: "rocket", say: "Then one play this week. After that: a two-week push you can count." },
+    ],
+  },
 } satisfies Record<string, Clip>;
 
 export const clipSeconds = (c: Clip) => Math.round(c.beats.reduce((n, b) => n + (b.ms ?? BEAT_MS), 0) / 1000);

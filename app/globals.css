@@ -735,6 +735,7 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
   background: color-mix(in oklab, var(--accent2) 62%, transparent);
 }
 
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-big {
   padding: 1rem 1.6rem;
   border-radius: 1rem;

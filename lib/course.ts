@@ -39,7 +39,7 @@ export type Lesson = {
 export type Answer = { c?: string; t: string };
 export type Profile = Record<string, Answer>;
 
-export const LINE_MAX = 120;
+export const LINE_MAX = 140;
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const tradeChoices = (prefix: string, list: string[] | undefined): Choice[] =>
@@ -273,8 +273,7 @@ export const RULES = {
   nudge: {
     ask: "How should we nudge you?",
     choices: [
-      { key: "email", label: "Email me" },
-      { key: "push", label: "A notification on this phone" },
+      { key: "push", label: "Remind me here on my day" },
       { key: "none", label: "Don't. I'll remember." },
     ] satisfies Choice[],
   },
@@ -358,7 +357,9 @@ export function draftLine(p: Profile, door: Door, trade: Trade): string {
   const what = said(findLesson("thing"), p.thing, door, trade);
   const worry = said(findLesson("worry"), p.worry, door, trade);
   if (!who || !what) return "";
-  return cleanLine(`I help ${who} get ${what}${worry ? ` without ${worry}` : ""}.`, LINE_MAX);
+  // a line that would run past the edge drops its last clause, never its last word
+  const full = `I help ${who} get ${what}${worry ? ` without ${worry}` : ""}.`;
+  return cleanLine(full.length <= LINE_MAX ? full : `I help ${who} get ${what}.`, LINE_MAX);
 }
 
 export const answered = (p: Profile, lessons: Lesson[]) => lessons.filter((l) => p[l.key]).length;

@@ -720,7 +720,7 @@ function fullOrder(i: Intake): string[] {
   return [...new Set(seq)];
 }
 
-function needsOf(key: string, door: Door): string[] {
+export function needsOf(key: string, door: Door): string[] {
   const p = findPiece(key);
   return [...(p?.needs ?? []), ...(door === "starting" ? (p?.needsNew ?? []) : [])];
 }

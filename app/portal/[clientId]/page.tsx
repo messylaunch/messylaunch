@@ -6,7 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { PROJECT_STATUS, fmtDate } from "@/lib/meta";
 import { getLessonProgress, percent } from "@/lib/progress";
 import { RocketGauge } from "@/components/board/RocketGauge";
-import { partCounts } from "@/lib/board";
+import { PART_NAME, partCounts } from "@/lib/board";
 import { planState, weekLabel, weekOf } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
@@ -48,23 +48,27 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
       {plans.map(({ project: p, state }) => {
         const cur = state.current;
         const headline = state.needsIntake
-          ? "Start here: tell us where things stand."
+          ? "Start here: three taps."
           : cur
             ? cur.task.status === "SUBMITTED"
               ? `Turned in: ${cur.piece.name}`
               : cur.task.status === "CHANGES_REQUESTED"
                 ? `One more pass: ${cur.piece.name}`
                 : `This week: ${cur.piece.name}`
-            : state.next.length
-              ? "Pick your next move."
-              : "Every piece is in place.";
+            : state.lessonsLeft && state.stage && state.stage !== "LAUNCH"
+              ? `${PART_NAME[state.stage]}: four quick questions.`
+              : state.list.length
+                ? "Pick this week's play."
+                : "Every piece is in place.";
         const sub = state.needsIntake
-          ? "Eight quick taps, about three minutes. It decides what gets built first."
+          ? "What you want from this, and your day of the week. Then week one."
           : cur
             ? cur.task.status === "SUBMITTED"
               ? "It's with your coach. You'll hear what worked, one thing to fix, and the call."
               : `${weekLabel(cur.piece, cur.week)} · due ${fmtDate(cur.task.dueDate)}`
-            : "Two choices. Either one is a good week.";
+            : state.lessonsLeft
+              ? "Each answer goes onto your page. Then you pick one play for the week."
+              : "One to do this week. Star the ones you want to get to.";
         return (
           <Link
             key={p.id}

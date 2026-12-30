@@ -17,8 +17,11 @@ import {
   LOUD,
   findPiece,
   keysFor,
+  needsOf,
   nextTwo,
   placedFor,
+  stageOf,
+  staged,
   tradeOrOther,
   type Door,
   type Intake,
@@ -26,7 +29,7 @@ import {
   type Piece,
   type Suggestion,
 } from "./board";
-import { readSaved, type Profile } from "./course";
+import { RULES, findDrive, lessonsOf, readSaved, type Lesson, type Profile } from "./course";
 import { OFFER, SITE, findTrade, type Trade } from "./site";
 
 // COACHED: a person reviews each move. SOLO: the platform only (the kit);
@@ -34,13 +37,17 @@ import { OFFER, SITE, findTrade, type Trade } from "./site";
 export type PlanMode = "COACHED" | "SOLO";
 
 export type PlanData = Intake & {
-  v: 1;
+  v: 2;
   mode: PlanMode;
   skip: string[]; // pieces that don't fit this business (the count leaves them out)
   said: string; // what's loudest, in their words
   whyNow: string; // what would make the round worth it, in their words
   drive: string | null; // what they want this to give them (lib/course.ts → DRIVES)
   profile: Profile; // their page: one answer per lesson
+  picks: string[]; // their messy list: plays they want, beyond this week's
+  day: string | null; // their Messy Launch day (RULES.day)
+  nudge: string | null; // how to remind them (RULES.nudge)
+  nudgedOn: string | null; // the last day a reminder went out (YYYY-MM-DD), so it's once a day at most
   startedAt: string;
   intakeAt: string | null; // null until they've told us where things stand
 };
@@ -63,7 +70,7 @@ const keys = (v: unknown): string[] =>
 export function newPlan(mode: PlanMode, trade: string | null | undefined): PlanData {
   const t = findTrade(trade ?? "");
   return {
-    v: 1,
+    v: 2,
     mode,
     door: "running",
     trade: t?.key ?? "other",
@@ -75,6 +82,10 @@ export function newPlan(mode: PlanMode, trade: string | null | undefined): PlanD
     whyNow: "",
     drive: null,
     profile: {},
+    picks: [],
+    day: null,
+    nudge: null,
+    nudgedOn: null,
     startedAt: new Date().toISOString(),
     intakeAt: null,
   };
@@ -90,12 +101,16 @@ export function readPlan(json: unknown): PlanData | null {
   const trade = tradeOrOther(text(j.trade, 16));
   const saved = readSaved(j, door, trade);
   return {
-    v: 1,
+    v: 2,
     mode: j.mode === "SOLO" ? "SOLO" : "COACHED",
     door,
     trade: trade.key,
     drive: saved.drive,
     profile: saved.profile,
+    picks: keys(j.picks),
+    day: RULES.day.choices.some((c) => c.key === j.day) ? (j.day as string) : null,
+    nudge: RULES.nudge.choices.some((c) => c.key === j.nudge) ? (j.nudge as string) : null,
+    nudgedOn: /^\d{4}-\d{2}-\d{2}$/.test(text(j.nudgedOn, 10)) ? text(j.nudgedOn, 10) : null,
     loud: LOUD.some((l) => l.key === j.loud) ? (j.loud as string) : undefined,
     loudest: PARTS.includes(j.loudest as Part) ? (j.loudest as Part) : null,
     found: FOUND.includes(j.found as string) ? (j.found as string) : undefined,
@@ -193,10 +208,22 @@ export type PlanState<T extends TaskRow, I> = {
   week: number; // the week they're on
   round: number; // weeks in a round
   next: Suggestion[]; // next in line + a quick win (empty while a move is under way)
-  needsIntake: boolean;
+  stage: Part | "LAUNCH" | null; // the stretch they're on: a part, the push, or what's left
+  lessons: Lesson[]; // this part's questions…
+  lessonsLeft: number; // …and how many are still unanswered
+  list: Play[]; // the pick list for the stretch they're on, best first
+  needsIntake: boolean; // hasn't started yet: why they're here, and the ground rules
   launched: boolean;
   lookBack: boolean; // a round is done: look back before picking again
   map: SectionRow<I> | null;
+};
+
+// One line of the pick list.
+export type Play = Suggestion & {
+  ready: boolean; // nothing it leans on is missing
+  waits: string[]; // …or the names of what has to be there first
+  start: boolean; // the one we'd start with
+  mine: boolean; // on their list
 };
 
 export function planState<T extends TaskRow, I>(
@@ -233,6 +260,21 @@ export function planState<T extends TaskRow, I>(
 
   const week = current ? current.week : at;
 
+  // the stretch they're on, its questions, and its pick list
+  const stage = stageOf(built.length);
+  const lessons = stage && stage !== "LAUNCH" ? lessonsOf(stage) : [];
+  const offered = current ? [] : staged(plan, placed, built.length);
+  const inStage = stage && stage !== "LAUNCH" ? offered.filter((s) => s.piece.part === stage || (plan.door === "starting" && stage === "MEETINGS" && s.piece.key === "yes")) : offered;
+  const rows = (inStage.length ? inStage : offered).map((s) => {
+    const waits = needsOf(s.piece.key, plan.door).filter((n) => !placed.has(n));
+    return { ...s, ready: waits.length === 0, waits: waits.map((n) => findPiece(n)?.name ?? n), start: false, mine: plan.picks.includes(s.piece.key) };
+  });
+  // someone who needs one win first starts with the quickest thing that can be done now
+  const can = rows.filter((r) => r.ready);
+  const quick = findDrive(plan.drive)?.quick ? [...can].sort((a, b) => a.piece.mins - b.piece.mins)[0] : undefined;
+  const first = quick ?? can[0] ?? rows[0];
+  const list: Play[] = rows.map((r) => ({ ...r, start: r === first }));
+
   return {
     plan,
     trade,
@@ -246,6 +288,10 @@ export function planState<T extends TaskRow, I>(
     week,
     round: OFFER.weeks,
     next: !current && plan.intakeAt ? nextTwo(plan, placed, built.length) : [],
+    stage,
+    lessons,
+    lessonsLeft: lessons.filter((l) => !plan.profile[l.key]).length,
+    list,
     needsIntake: !plan.intakeAt,
     launched: built.includes(LAUNCH.key),
     lookBack: !current && built.length > 0 && week > OFFER.weeks,
@@ -300,12 +346,12 @@ export function mapRows(mode: PlanMode) {
           "Most advice starts with “get more attention.” We start from the work you already do well, then money, then meetings, then awareness.\n\nThat way, when more people do find you, there's one thing to buy, a price that pays, and a way to say yes.",
       },
       {
-        title: "One piece a week.",
+        title: "One piece a week, for six weeks.",
         type: "LESSON",
         content:
           mode === "SOLO"
-            ? "Every week runs the same way. Pick one piece. Do its small steps. Get it off your phone: sent, posted, pinned or said out loud. Check it against the list. Pick the next.\n\nSmall on purpose: a week you finish beats a month you plan."
-            : "Every week runs the same way. Pick one piece. Do its small steps. Turn in the proof: a screenshot, a link, a number. We write back with what worked, the one thing to fix, and the call. Then you pick the next.\n\nSmall on purpose: a week you finish beats a month you plan.",
+            ? "The work first, then money, then meetings, then awareness, then a two-week push. Every week runs the same way: four quick questions, pick one play, do its small steps, get it off your phone, check it against the list.\n\nSmall on purpose: a week you finish beats a month you plan."
+            : "The work first, then money, then meetings, then awareness, then a two-week push. Every week runs the same way: four quick questions, pick one play, do its small steps, turn in the proof. We write back with what worked, the one thing to fix, and the call.\n\nSmall on purpose: a week you finish beats a month you plan.",
       },
       {
         title: "Stuck for twenty minutes? Ask.",

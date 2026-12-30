@@ -25,7 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Link from "next/link";
 import { BusinessPage } from "@/components/page/BusinessPage";
 import { findPiece, type Door, type Part } from "@/lib/board";
-import { DEMO, DEMO_PART, DRIVES, DRIVE_ASK, ROAD, STAKES, cleanLine, draftLine, findDrive, readSaved, type Answer, type Profile } from "@/lib/course";
+import { DEMO, DEMO_PART, DRIVES, DRIVE_ASK, LINE_MAX, ROAD, STAKES, cleanLine, draftLine, findDrive, readSaved, type Answer, type Profile } from "@/lib/course";
 import type { Caller, KitOffer } from "@/lib/settings";
 import { SITE, findFirstNote, findNote, findTrade, getMove, type Note, type Trade } from "@/lib/site";
 import { boardTicks, currentTag, engaged, rememberTag, track, type DoorKey } from "@/lib/track";
@@ -843,7 +843,7 @@ export function Experience({
                           <input
                             value={typed}
                             onChange={(e) => setTyped(e.target.value)}
-                            maxLength={120}
+                            maxLength={LINE_MAX}
                             placeholder={lesson.own}
                             aria-label={lesson.own}
                             autoComplete="off"
@@ -870,7 +870,7 @@ export function Experience({
                         value={typed}
                         onChange={(e) => setTyped(e.target.value)}
                         rows={4}
-                        maxLength={120}
+                        maxLength={LINE_MAX}
                         aria-label={lesson.label}
                         className="sheet-input sheet-hand"
                       />

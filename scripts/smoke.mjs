@@ -99,6 +99,8 @@ async function main() {
       401,
     ],
     ["GET /api/call/[id] (no key)", () => fetch(`${BASE}/api/call/anything`), 404],
+    // the daily reminder: safe to call by hand (a plan is nudged once a day at most)
+    ["GET /api/cron/nudge", () => fetch(`${BASE}/api/cron/nudge`), 200],
     [
       "POST /api/leads (no name)",
       () => fetch(`${BASE}/api/leads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: "5550100" }) }),

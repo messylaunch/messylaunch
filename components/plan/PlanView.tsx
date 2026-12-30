@@ -1,16 +1,22 @@
-// A client's plan, as both sides see it: where things stand, this week's
-// piece, what to pick next, the whole board, and (for the coach) the controls.
+// A client's plan, as both sides see it: where things stand, then whatever is
+// next (the start card → this part's four questions → the pick list → this
+// week's move), their page, the whole board, and (for the coach) the controls.
 // Everything here is derived by planState() in lib/plan.ts.
 
 import { Curriculum, type CurriculumItem } from "@/components/Curriculum";
 import { PartList, RocketGauge } from "@/components/board/RocketGauge";
-import { pickMove, reviewTask, selfCheck, setPlanMode, submitTask, swapMove, toggleItemComplete, toggleSkip } from "@/lib/actions";
-import { FULL, LOUD, PARTS, PART_NAME, PIECES, partCounts, piecesOf, rankAll } from "@/lib/board";
+import { BusinessPage } from "@/components/page/BusinessPage";
+import { pickMove, reviewTask, saveAnswer, selfCheck, setPlanMode, submitTask, swapMove, toggleHave, toggleItemComplete, togglePick, toggleSkip } from "@/lib/actions";
+import { ALL_KEYS, FULL, LAUNCH, LOUD, PARTS, PART_NAME, PIECES, findPiece, partCounts, piecesOf, rankAll } from "@/lib/board";
+import { DAY_NAME, LINE_MAX, PART_ORDER, ROAD, STAKES, findDrive, heard, lessonsOf, suggestHave, type Lesson } from "@/lib/course";
 import { fmtDate, isOverdue } from "@/lib/meta";
 import { weekLabel, weekOf, type PieceStatus, type PlanState, type PlanWeek } from "@/lib/plan";
 import { OFFER, SITE } from "@/lib/site";
 import { Intake } from "./Intake";
+import { LessonRun } from "./LessonRun";
 import { QuickHelp } from "./QuickHelp";
+import { ScrollHere } from "./ScrollHere";
+import { StartCard } from "./StartCard";
 
 type Task = {
   id: string;
@@ -47,6 +53,10 @@ export function PlanView({ projectId, state, coach, clientId, first }: Shared & 
   const builtHere = state.count - state.had;
   const shared = { projectId, state, coach, first };
   const plan = state.plan;
+  const drive = findDrive(plan.drive);
+  const part = state.stage && state.stage !== "LAUNCH" ? state.stage : null;
+  // the quarters of their page that are open so far
+  const reached = part ? PART_ORDER.slice(0, PART_ORDER.indexOf(part) + 1) : state.needsIntake ? PART_ORDER.slice(0, 1) : PART_ORDER;
 
   const init = {
     trade: plan.trade,
@@ -71,26 +81,46 @@ export function PlanView({ projectId, state, coach, clientId, first }: Shared & 
             {state.needsIntake ? "Before week one" : weekOf(state)} · {solo ? OFFER.solo.name : OFFER.coach.name}
           </p>
           <h2 className="mt-2 font-display text-[clamp(1.9rem,6vw,2.8rem)] font-extrabold leading-[1.02] tracking-tight text-ink">
-            {state.needsIntake ? "Sixteen pieces. Some are already there." : `${state.count} of ${state.total} in place.`}
+            {state.needsIntake ? "Six weeks. One small move a week." : `${state.count} of ${state.total} in place.`}
           </h2>
           <p className="mt-2 text-sub">
             {state.needsIntake
-              ? "Four parts, four pieces each. One piece a week: pick it, do the small steps, turn it in, get it looked at."
+              ? "The work, then money, then meetings, then awareness, then a two-week push. Each week: four quick questions, then one play you pick."
               : builtHere > 0
                 ? `${coach ? first : "You"} started with ${state.had}. ${builtHere} built here so far.`
                 : `${coach ? first : "You"} started with ${state.had}. The rest get built one a week.`}
           </p>
+          {drive && !state.needsIntake && (
+            <p className="mt-3 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-[0.95rem] leading-snug text-ink">
+              <span className="font-semibold">{coach ? `${first} is here for` : "You're here for"}:</span> {drive.short}. {drive.ahead}
+              {plan.day && <span className="text-sub"> · {coach ? "Their" : "Your"} day: {DAY_NAME[plan.day]}.</span>}
+            </p>
+          )}
           {!state.needsIntake && <PartList counts={counts} totals={totals} className="mt-5 max-w-sm" />}
         </div>
       </section>
 
       {/* what's happening now */}
       {state.needsIntake ? (
-        <Intake projectId={projectId} init={init} coach={coach} first={first} />
+        <StartCard projectId={projectId} drive={plan.drive} door={plan.door} coach={coach} first={first} />
       ) : state.current ? (
         <ThisWeek {...shared} w={state.current} solo={solo} clientId={clientId} />
+      ) : part && state.lessonsLeft > 0 ? (
+        <LessonRun projectId={projectId} part={part} door={plan.door} tradeKey={plan.trade} profile={plan.profile} drive={plan.drive} when={weekOf(state)} coach={coach} first={first} />
       ) : (
         <PickNext {...shared} solo={solo} />
+      )}
+
+      {/* their page */}
+      {!state.needsIntake && (
+        <section id="page" className="scroll-mt-24">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-2xl font-extrabold tracking-tight text-ink">{coach ? `${first}'s page` : "Your page"}</h2>
+            <p className="text-sm text-faint">The business on one sheet. It fills in as the weeks go.</p>
+          </div>
+          <BusinessPage className="mt-4" work={state.trade.label} profile={plan.profile} drive={plan.drive} open={reached} />
+          <EditLines projectId={projectId} state={state} parts={reached} />
+        </section>
       )}
 
       {/* stuck */}
@@ -229,6 +259,7 @@ function ThisWeek({ projectId, state, coach, first, w, solo, clientId }: Shared 
 
   return (
     <section className="card overflow-hidden !border-accent/50">
+      <ScrollHere />
       <div className="space-y-6 p-5 sm:p-7">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -242,6 +273,9 @@ function ThisWeek({ projectId, state, coach, first, w, solo, clientId }: Shared 
           <h2 className="mt-2 font-display text-[clamp(1.9rem,6vw,2.7rem)] font-extrabold leading-[1.02] tracking-tight text-ink">{piece.name}</h2>
           <p className="mt-2 text-sub">
             <span className="font-semibold text-ink">In place when:</span> {piece.done}
+          </p>
+          <p className={`mt-2 text-[0.95rem] leading-snug ${late ? "text-warn" : "text-sub"}`}>
+            <span className="font-semibold">{late ? "While this waits:" : "What it's for:"}</span> {late ? STAKES[piece.part].same : STAKES[piece.part].ahead}
           </p>
         </div>
 
@@ -423,13 +457,30 @@ function ThisWeek({ projectId, state, coach, first, w, solo, clientId }: Shared 
 
 // ------------------------------------------------------------- pick the next
 
+// After a part's four questions: "Here's what I heard", then every play on
+// offer for this stretch. They do one this week and star the ones they want
+// to get to (that's their messy list).
 function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boolean }) {
+  const plan = state.plan;
   const last = [...state.weeks].reverse().find((w) => w.task.status === "APPROVED");
   const open = PIECES.filter((p) => state.status[p.key] === "open");
   const built = state.weeks.filter((w) => w.task.status === "APPROVED");
+  const part = state.stage && state.stage !== "LAUNCH" ? state.stage : null;
+  const said = part ? heard(part, plan.profile, plan.door, state.trade) : "";
+  const maybe = suggestHave(plan.profile);
+  const drive = findDrive(plan.drive);
+  // on their list, but not in this stretch
+  const later = plan.picks.filter((k) => !state.placed.has(k) && !state.list.some((r) => r.piece.key === k)).map((k) => findPiece(k)?.name).filter(Boolean);
+  const hid = (key: string) => (
+    <>
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="pieceKey" value={key} />
+    </>
+  );
 
   return (
     <section className="space-y-5">
+      <ScrollHere />
       {last && (
         <div className="card !border-ok/40 p-5 sm:p-6">
           <p className="font-mono text-[0.64rem] font-semibold uppercase tracking-[0.2em] text-ok">✓ In place</p>
@@ -448,6 +499,11 @@ function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boo
             Built here: {built.map((w) => w.piece.name).join(" · ")}. Every script is saved under “Built so far.” Take a week to use what&apos;s
             built, or pick the next one.
           </p>
+          {drive && (
+            <p className="mt-3 text-[0.98rem] leading-snug text-ink">
+              <span className="font-semibold">{coach ? `${first} came for` : "You came for"}:</span> {drive.short}. {coach ? "Ask how close it feels." : "How close does it feel? Tell us in the thread."}
+            </p>
+          )}
           {coach && !solo && (
             <p className="mt-3 rounded-xl border border-line bg-card2/60 px-3 py-2 text-sm text-ink">
               The ask for this week: “Can I show your before-and-after board?” That&apos;s where real proof for the site comes from.
@@ -456,34 +512,86 @@ function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boo
         </div>
       )}
 
+      {said && (
+        <div className="sheet sheet-hand !p-5">
+          <p className="sheet-tag">Here&apos;s what I heard</p>
+          <p className="mt-1">{said}</p>
+          <p className="mt-2 font-sans text-sm">
+            <a href="#page" className="font-semibold underline decoration-2 underline-offset-4">
+              Not quite? Change a line
+            </a>
+          </p>
+        </div>
+      )}
+
       <div>
-        <h2 className="font-display text-[clamp(1.7rem,5.6vw,2.4rem)] font-extrabold leading-[1.04] tracking-tight text-ink">
-          {coach ? `${first}'s next move.` : last ? "Pick the next one." : "Pick your first move."}
+        <p className="eyebrow">
+          {weekOf(state)}
+          {part ? ` · ${PART_NAME[part]}` : state.stage === "LAUNCH" ? " · The push" : ""}
+        </p>
+        <h2 className="mt-2 font-display text-[clamp(1.7rem,5.6vw,2.4rem)] font-extrabold leading-[1.04] tracking-tight text-ink">
+          {coach ? `${first}'s play for this week.` : "Pick this week's play."}
         </h2>
-        <p className="mt-1 text-sub">{coach ? `${first} can pick from these two, or you can assign any piece below.` : "Two choices. Either one is a good week."}</p>
+        <p className="mt-1 text-sub">
+          {coach ? `${first} picks one from this list, or you can assign any piece below.` : "Do one this week. Star the ones you want to get to: that's your list."}
+        </p>
       </div>
 
-      {state.next.length ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {state.next.map((s) => (
-            <form key={s.piece.key} action={pickMove} className="card card-hover flex flex-col p-5 sm:p-6">
-              <input type="hidden" name="projectId" value={projectId} />
-              <input type="hidden" name="pieceKey" value={s.piece.key} />
-              <p className="eyebrow">
-                {s.tag === "quick" ? "Quick win" : "Next in line"} · {PART_NAME[s.piece.part]}
-              </p>
-              <p className="mt-2 font-display text-2xl font-extrabold leading-tight tracking-tight text-ink">{s.piece.name}</p>
-              <p className="mt-2 text-[0.98rem] leading-snug text-ink">{s.because}</p>
-              <p className="mt-2 text-sm leading-snug text-sub">
-                <span className="font-semibold">In place when:</span> {s.piece.done}
-              </p>
-              <button className="btn btn-primary mt-5 justify-center self-start">Build this one →</button>
-            </form>
-          ))}
-        </div>
+      {state.list.length ? (
+        <ul className="space-y-3">
+          {state.list.map((r) => {
+            const p = r.piece;
+            const core = ALL_KEYS.includes(p.key) && p.key !== LAUNCH.key;
+            return (
+              <li key={p.key} className={`card p-4 sm:p-5 ${r.start ? "!border-accent/60" : ""}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  {r.start && <span className="chip !border-accent !text-accent">Start here</span>}
+                  <span className="chip">about {p.mins} min</span>
+                  {!r.ready && <span className="chip !border-warn/40 !text-warn">after: {r.waits.join(", ")}</span>}
+                </div>
+                <p className="mt-2 font-display text-xl font-extrabold leading-tight tracking-tight text-ink sm:text-2xl">{p.name}</p>
+                <p className="mt-1 text-[0.98rem] leading-snug text-ink">{r.because}</p>
+                <p className="mt-1 text-sm leading-snug text-sub">
+                  <span className="font-semibold">In place when:</span> {p.done}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {r.ready && (
+                    <form action={pickMove}>
+                      {hid(p.key)}
+                      <button className={`btn !py-2 text-sm ${r.start ? "btn-primary" : "btn-ghost"}`}>
+                        Do this one this week <span aria-hidden>→</span>
+                      </button>
+                    </form>
+                  )}
+                  <form action={togglePick}>
+                    {hid(p.key)}
+                    <button className="pick !min-h-0 !w-auto !py-2" aria-pressed={r.mine}>
+                      {r.mine ? "On my list" : "☆ Add to my list"}
+                    </button>
+                  </form>
+                  {core && (
+                    <form action={toggleHave}>
+                      {hid(p.key)}
+                      <button className="text-sm font-semibold text-sub underline decoration-line decoration-2 underline-offset-4 hover:text-ink">
+                        {maybe.includes(p.key) ? "Sounds like you have this. Tap if so" : "I already have this"}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <p className="card p-5 text-ink">Every piece is in place. That&apos;s the whole board.</p>
       )}
+
+      {later.length > 0 && (
+        <p className="text-sm text-sub">
+          <span className="font-semibold text-ink">On {coach ? "their" : "your"} list for later:</span> {later.join(" · ")}
+        </p>
+      )}
+      <p className="text-xs leading-relaxed text-faint">{ROAD.fine}</p>
 
       {coach && open.length > 0 && (
         <form action={pickMove} className="flex flex-wrap items-center gap-2">
@@ -502,6 +610,57 @@ function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boo
         </form>
       )}
     </section>
+  );
+}
+
+// ------------------------------------------------------------- change a line
+
+// Every line on the page can be changed at any time: one small form a line.
+function EditLines({ projectId, state, parts }: { projectId: string; state: State; parts: typeof PART_ORDER }) {
+  const plan = state.plan;
+  const lines: Lesson[] = parts.flatMap((p) => lessonsOf(p)).filter((l) => plan.profile[l.key]);
+  if (!lines.length) return null;
+  return (
+    <details className="folder mt-3">
+      <summary className="cursor-pointer select-none text-sm font-semibold text-sub underline decoration-line decoration-2 underline-offset-4 hover:text-ink">Change a line</summary>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {lines.map((l) => {
+          const a = plan.profile[l.key];
+          const choices = l.kind === "choice" ? (l.choices?.(plan.door, state.trade) ?? []) : [];
+          return (
+            <form key={l.key} action={saveAnswer} className="rounded-xl border border-line bg-card2/60 p-3">
+              <input type="hidden" name="projectId" value={projectId} />
+              <input type="hidden" name="key" value={l.key} />
+              <label className={label} htmlFor={`line-${l.key}`}>
+                {l.label}
+              </label>
+              <div className="mt-1.5 flex gap-2">
+                {l.kind === "scale" ? (
+                  <select id={`line-${l.key}`} name="c" defaultValue={a.c} className="input">
+                    {Array.from({ length: 10 }, (_, i) => String(i + 1)).map((n) => (
+                      <option key={n} value={n}>
+                        {n} out of 10
+                      </option>
+                    ))}
+                  </select>
+                ) : l.kind === "choice" && a.c ? (
+                  <select id={`line-${l.key}`} name="c" defaultValue={a.c} className="input">
+                    {choices.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input id={`line-${l.key}`} name="t" defaultValue={a.t} maxLength={LINE_MAX} autoComplete="off" className="input" />
+                )}
+                <button className="btn btn-ghost shrink-0 !py-2 text-sm">Save</button>
+              </div>
+            </form>
+          );
+        })}
+      </div>
+    </details>
   );
 }
 

@@ -520,7 +520,7 @@ export const SITE = {
       eyebrow: "What you get",
       title: "What a coach would hand you. Without the coach.",
       items: [
-        { name: "Your board", line: "Eight quick questions, and the sixteen pieces of your business side are laid out: what's already in place, and what isn't." },
+        { name: "Your page", line: "A few taps a week and your business is on one sheet: who it's for, what a job costs, how people book, who sends you work." },
         { name: "One move a week", line: "Picked for where you are and written for your kind of work. A short why, small steps, and a sentence to start from." },
         { name: "A check before you move on", line: "The same list a coach looks at. A piece counts when it has left your phone: sent, posted, pinned, or said out loud." },
         { name: "Quick help", line: "Stuck? Type it the way you'd say it. You get the next small step and something to watch. It points the way. The answer stays yours." },
@@ -661,7 +661,7 @@ export const SITE = {
     solo: {
       name: OFFER.solo.name,
       line: "The same board and the same weekly moves, without the calls. You check your own work against the list a coach uses.",
-      points: ["Your board in eight quick questions", "One move a week, written for your kind of work", "Quick help when you're stuck"],
+      points: ["Your business on one page", "One move a week, written for your kind of work", "Quick help when you're stuck"],
       cta: "See the plan",
       closed: "Not open yet",
     },

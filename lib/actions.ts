@@ -8,7 +8,7 @@ import { INVITE_TOKEN_DAYS, appBaseUrl, getSessionUser, hashToken, newRawToken }
 import { sendLoginEmail } from "./mail";
 import { OFFER, findTrade } from "./site";
 import { ALL_KEYS, LAUNCH, PART_NAME, findPiece, launchReady, tradeOrOther } from "./board";
-import { readSaved } from "./course";
+import { RULES, findDrive, findLesson, readAnswer, readSaved } from "./course";
 import { intakeFrom, mapRows, newPlan, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
 import { fmtDate } from "./meta";
 
@@ -417,7 +417,7 @@ export async function startPlan(formData: FormData) {
   if (parties) {
     await notify([parties.clientUserId], (userId) => ({
       title: "🚀 Your plan is ready",
-      body: "Start by telling us where things stand. It takes about three minutes.",
+      body: "Start with three taps: what you want from this, and your day of the week.",
       href: parties.hrefFor(userId),
     }));
   }
@@ -450,8 +450,99 @@ export async function saveIntake(formData: FormData) {
   revalidateAll();
 }
 
-// Pick the next piece to build. The client picks from the board; the coach
-// can assign any piece. One move at a time.
+// The start: why they're here, whether they're paid for it yet, and the ground
+// rules (their day, how to nudge them). Three taps, then week one.
+export async function beginPlan(formData: FormData) {
+  const projectId = String(formData.get("projectId"));
+  const { user, parties } = await requireParticipant(projectId);
+  const project = await db.project.findUnique({ where: { id: projectId } });
+  const current = readPlan(project?.plan);
+  if (!project || !current) return;
+
+  const one = (k: string) => String(formData.get(k) ?? "");
+  const drive = findDrive(one("drive"));
+  const day = RULES.day.choices.find((c) => c.key === one("day"));
+  const nudge = RULES.nudge.choices.find((c) => c.key === one("nudge"));
+  if (!drive || !day) return; // both are asked for; the form holds the button until they're tapped
+
+  const plan = {
+    ...current,
+    drive: drive.key,
+    door: one("paid") === "no" ? ("starting" as const) : one("paid") === "yes" ? ("running" as const) : current.door,
+    day: day.key,
+    nudge: nudge?.key ?? current.nudge,
+    intakeAt: current.intakeAt ?? new Date().toISOString(),
+  };
+  await db.project.update({ where: { id: projectId }, data: { plan } });
+
+  if (user.id !== parties.adminId && plan.mode === "COACHED") {
+    await notify([parties.adminId], (userId) => ({
+      title: `🧭 ${parties.clientName} started their plan`,
+      body: `Wants: ${drive.short}. Their day: ${day.label}.`,
+      href: parties.hrefFor(userId),
+    }));
+  }
+  revalidateAll();
+}
+
+// One line of their page: a lesson answered, or a line changed later. The
+// answer is read the same careful way wherever it comes from.
+export async function saveAnswer(formData: FormData) {
+  const projectId = String(formData.get("projectId"));
+  await requireParticipant(projectId);
+  const project = await db.project.findUnique({ where: { id: projectId } });
+  const current = readPlan(project?.plan);
+  const lesson = findLesson(String(formData.get("key") ?? ""));
+  if (!project || !current || !lesson) return;
+
+  const c = formData.get("c");
+  const t = formData.get("t");
+  const answer = readAnswer(lesson, { c: typeof c === "string" && c ? c : undefined, t: typeof t === "string" ? t : undefined }, current.door, tradeOrOther(current.trade));
+  if (!answer) return;
+
+  const profile = { ...current.profile, [lesson.key]: answer };
+  // a few answers also steer the order inside a part
+  const fear = Number(profile.fear?.c);
+  const plan = {
+    ...current,
+    profile,
+    fear: fear >= 1 && fear <= 10 ? fear : current.fear,
+    then: profile.then?.c ?? (profile.book?.c === "varies" ? "nostep" : current.then),
+  };
+  await db.project.update({ where: { id: projectId }, data: { plan } });
+  revalidateAll();
+}
+
+// Their messy list: plays they want to get to, beyond this week's.
+export async function togglePick(formData: FormData) {
+  const projectId = String(formData.get("projectId"));
+  await requireParticipant(projectId);
+  const key = String(formData.get("pieceKey") ?? "");
+  const project = await db.project.findUnique({ where: { id: projectId } });
+  const plan = readPlan(project?.plan);
+  if (!plan || !findPiece(key)) return;
+  const picks = plan.picks.includes(key) ? plan.picks.filter((k) => k !== key) : [...plan.picks, key];
+  await db.project.update({ where: { id: projectId }, data: { plan: { ...plan, picks } } });
+  revalidateAll();
+}
+
+// "I already have this": it goes on the board as in place, and off the list.
+// Only for pieces that aren't being built here.
+export async function toggleHave(formData: FormData) {
+  const projectId = String(formData.get("projectId"));
+  await requireParticipant(projectId);
+  const key = String(formData.get("pieceKey") ?? "");
+  const loaded = await loadPlan(projectId);
+  if (!loaded || !ALL_KEYS.includes(key)) return;
+  const { state } = loaded;
+  if (state.weeks.some((w) => w.piece.key === key)) return;
+  const have = state.plan.have.includes(key) ? state.plan.have.filter((k) => k !== key) : [...state.plan.have, key];
+  await db.project.update({ where: { id: projectId }, data: { plan: { ...state.plan, have, picks: state.plan.picks.filter((k) => k !== key) } } });
+  revalidateAll();
+}
+
+// Pick the next piece to build. The client picks from this stretch's list;
+// the coach can assign any piece. One move at a time.
 export async function pickMove(formData: FormData) {
   const projectId = String(formData.get("projectId"));
   const { user, parties } = await requireParticipant(projectId);
@@ -469,7 +560,8 @@ export async function pickMove(formData: FormData) {
   // The client picks from what's on offer. The coach can assign any piece,
   // though the push still waits for what it points at.
   const built = state.weeks.filter((w) => w.task.status === "APPROVED").length;
-  if (!isAdmin && !state.next.some((n) => n.piece.key === key)) return;
+  if (!isAdmin && state.lessonsLeft > 0) return; // this part's questions come first
+  if (!isAdmin && !state.list.some((n) => n.piece.key === key && n.ready)) return;
   if (key === LAUNCH.key && !launchReady(state.placed, isAdmin ? 4 : built)) return;
 
   const rows = weekRows(piece, state.trade, state.week);

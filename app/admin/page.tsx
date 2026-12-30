@@ -53,9 +53,12 @@ export default async function AdminDashboard() {
       if (cur?.task.status === "SUBMITTED") {
         need = { rank: 0, tone: "text-warn", what: `Review: ${cur.piece.name}`, detail: "Turned in. Waiting on you." };
       } else if (!state.needsIntake && !cur && state.plan.mode === "COACHED") {
-        need = { rank: 1, tone: "text-accent", what: "Pick the next piece", detail: state.next[0] ? `Next in line: ${state.next[0].piece.name}` : "The board is full." };
+        const start = state.list.find((r) => r.start);
+        need = state.lessonsLeft
+          ? { rank: 3, tone: "text-sub", what: "This week's questions aren't answered yet", detail: "Four taps on their side. Or do them together on a call." }
+          : { rank: 1, tone: "text-accent", what: "No play picked for this week", detail: start ? `They can pick, or you can assign. Start here: ${start.piece.name}` : "The board is full." };
       } else if (state.needsIntake) {
-        need = { rank: idle >= 3 ? 2 : 4, tone: idle >= 3 ? "text-err" : "text-sub", what: "Hasn't told you where things stand", detail: idle >= 3 ? `Quiet for ${idle} days. Do it with them on a call.` : "Just added." };
+        need = { rank: idle >= 3 ? 2 : 4, tone: idle >= 3 ? "text-err" : "text-sub", what: "Hasn't started yet", detail: idle >= 3 ? `Quiet for ${idle} days. Do the start card with them on a call.` : "Just added." };
       } else if (cur && isOverdue(cur.task.dueDate)) {
         need = { rank: 2, tone: "text-err", what: `Late: ${cur.piece.name}`, detail: `Was due ${fmtDate(cur.task.dueDate)}. A nudge: “Do step one and turn in what you have.”` };
       } else if (cur) {

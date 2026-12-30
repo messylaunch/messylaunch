@@ -112,7 +112,7 @@ export default async function ClientDetail({
                         className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm hover:border-accent"
                       >
                         <span className="font-semibold text-ink">🚀 {p.title}</span>
-                        <span className="text-xs text-sub">{plan.needsIntake ? "waiting on their answers" : planSummary(plan)}</span>
+                        <span className="text-xs text-sub">{plan.needsIntake ? "not started yet" : planSummary(plan)}</span>
                         <span className="ml-auto text-xs font-semibold text-ink">
                           {plan.needsIntake
                             ? "Open →"
