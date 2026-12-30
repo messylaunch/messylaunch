@@ -1,4 +1,4 @@
-// The six steps, as lessons.
+// The four steps, as lessons.
 //
 // Four parts in a fixed order (the work, money, meetings, awareness), four
 // short lessons each. Every lesson is the same shape: a clip of a few seconds
@@ -501,7 +501,7 @@ export const ROAD = {
   title: "Two ways the next four months go.",
   same: "If nothing changes",
   ahead: "One move at a time",
-  steps: ["Your business on one page. About five minutes.", "Six steps, one small move at a time. Your pace.", "It ends with a two-week launch you can count."],
+  steps: ["Your business on one page. About five minutes.", "Four steps, one small move at a time. Your pace.", "It ends with a two-week launch you can count."],
   fine: "That's the plan. What it earns is up to your market, and we won't pretend otherwise.",
   // before we know why they're here
   anyone: {

@@ -128,7 +128,7 @@ export function StartCard({
 
       <div>
         <button className="btn btn-primary btn-big" disabled={!d || !day}>
-          Start step two <span aria-hidden>→</span>
+          Start step one <span aria-hidden>→</span>
         </button>
         {(!d || !day) && <p className="mt-2 text-sm text-faint">Tap what you want from this, and your day.</p>}
       </div>

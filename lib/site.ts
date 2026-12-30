@@ -73,7 +73,7 @@ export const CALL = {
 // the page until they're filled in here: an empty price hides the price line.
 export const OFFER = {
   weeks: 6, // how long a run of coaching calls lasts. The plan itself has no clock.
-  steps: 6, // start, the four parts, the push
+  steps: 4, // the work, money, meetings, awareness. Then a launch.
   // the owner's own words about his clients' pace: a fact, never a promise
   pace: "Most people take about six weeks. Some are done in one.",
   coach: { name: "With a coach", price: "" },
@@ -98,10 +98,10 @@ export const SITE = {
     skip: "Something else?",
     skipCta: "Tell us in your words",
     // one line for the person who wants to know what this is before they tap
-    what: "We build the business side with you: getting known, getting booked, getting paid.",
+    what: "A business needs four things: the work, getting paid right, getting booked, getting known. You have the first. We build the rest with you.",
     more: "How it works",
     // the quiet door for someone who isn't a business yet (their page: /first)
-    first: { text: "Not getting paid for it yet?", cta: "Start here" },
+    first: { text: "No paying customers yet?", cta: "Start here" },
   },
 
   // The pile. Phones show the first six (two per problem); wider screens show all nine.
@@ -167,7 +167,7 @@ export const SITE = {
 
   problems: {
     AWARENESS: {
-      verdict: { before: "That's an ", mark: "awareness", after: " problem." },
+      verdict: { before: "Not enough people ", mark: "know you're there", after: "." },
       question: "How do people find you now?",
       options: [
         { key: "wom", label: "Word of mouth" },
@@ -177,7 +177,7 @@ export const SITE = {
       ],
     },
     MEETINGS: {
-      verdict: { before: "That's a ", mark: "meetings", after: " problem." },
+      verdict: { before: "They're interested. Then ", mark: "nothing", after: "." },
       question: "Someone's interested. Then what?",
       options: [
         { key: "vanish", label: "They ask the price and vanish" },
@@ -187,7 +187,7 @@ export const SITE = {
       ],
     },
     MONEY: {
-      verdict: { before: "That's a ", mark: "money", after: " problem." },
+      verdict: { before: "You're busy. The ", mark: "money", after: " doesn't show it." },
       question: "Raising your price feels…",
       scale: { low: "Easy", high: "Terrifying" },
     },
@@ -403,8 +403,32 @@ export const SITE = {
     },
   ] satisfies Trade[],
 
+  // The result screen: what Messy Launch is, in one look. Four things every
+  // business runs on, the one they have, and the one that's leaking. The pain
+  // line is written from their kind of work; it says what it costs, never what
+  // they'll earn.
+  frame: {
+    said: "You said",
+    title: "Every business runs on four things",
+    have: "You have this.",
+    gap: "Yours is leaking here.",
+    line: "That gap is the messy part. Messy Launch finds yours and builds it with you: a short lesson, then one small thing to do. Then the next one.",
+    parts: [
+      { key: "WORK", name: "The work", line: "You're good at it." },
+      { key: "MONEY", name: "Money", line: "Paid what it's worth." },
+      { key: "MEETINGS", name: "Meetings", line: "They reach out and book." },
+      { key: "AWARENESS", name: "Awareness", line: "The right people know you." },
+    ],
+    pain: {
+      AWARENESS: (t: Trade) => `Right now new ${t.who} only find you when someone happens to mention you. On the days nobody does, the calendar is empty, and that has nothing to do with how good you are.`,
+      MEETINGS: (t: Trade) => `A ${t.one} asks what it costs, you answer, and then it goes quiet. Every one who drifts off is time you already spent for free.`,
+      MONEY: (t: Trade) => `After ${t.costs}, a full calendar can still leave you short. Getting busier won't fix a price that started as a guess.`,
+      WORK: (t: Trade) => `Until one of your ${t.who} pays for one thing, it stays an idea. That first yes is the only thing missing.`,
+    },
+  },
+
   move: {
-    eyebrow: "Your first move",
+    eyebrow: "A small taste · your first move",
     // what the call adds: said out loud, so the free move isn't a dead end
     next: "That's move one. On a call we look at your actual business and map the next two with you.",
     cta: "Plan my next two moves",
@@ -414,7 +438,7 @@ export const SITE = {
   },
 
   // One door, two kinds of reader: the switch on the pile says which.
-  who: { label: "Which one is you?", running: "I have customers", starting: "Not paid for it yet" },
+  who: { label: "Which one is you?", running: "I have paying customers", starting: "No paying customers yet" },
 
   // Level one: their business on one page. The questions are in lib/course.ts.
   page: {
@@ -435,6 +459,9 @@ export const SITE = {
     sub: "That's the first quarter of your page. Three more, then one small move at a time.",
     solo: (price: string) => `Keep going on your own · ${price}`,
     closed: "Text me when the rest opens",
+    // when the owner has set a kickoff call (Settings): getting on the list is saving a seat
+    early: "Get in early · save my seat",
+    kickoff: (when: string) => `Get in early and you're on the free kickoff call: ${when}. The whole thing, walked through live, with your questions.`,
     closedNote: "The rest isn't open yet. One text when it is. Your page is saved with it.",
     coach: "Do it with a coach",
     save: "Not yet. Save my page.",
@@ -504,14 +531,14 @@ export const SITE = {
       description: "One piece of your business side at a time: the why, the small steps, and a check before you move on. No calls.",
     },
     title: "The plan, on your own.",
-    sub: "Six steps, one piece at a time: the why, the small steps, and a check before you move on. No calls. It isn't open yet. Leave your number and we'll text you the day it is.",
+    sub: "Four steps, one piece at a time: the why, the small steps, and a check before you move on. No calls. It isn't open yet. Leave your number and we'll text you the day it is.",
     want: { kit: "Text me when it opens", talk: "I'd rather talk first" },
     submit: "Put me on the list",
     fine: "One text, the day it opens. Nothing else.",
     sent: "You're on the list. One text, the day it opens.",
     sentTalk: "You're on the list, and a real person will text you to set up a time.",
     open: {
-      sub: "Six steps, one piece at a time: the why, the small steps, and a check before you move on. No calls. Start today.",
+      sub: "Four steps, one piece at a time: the why, the small steps, and a check before you move on. No calls. Start today.",
       buy: (price: string) => `Get the plan · ${price}`,
       once: "One payment. Go at your own pace.",
       yearly: "One payment a year. Go at your own pace.",
@@ -616,8 +643,8 @@ export const SITE = {
     week: "What that move looks like",
     labels: { why: "Why it works", steps: "Small steps", turnIn: "You turn in", back: "We write back" },
     back: "What worked. One thing to fix. And the call: “Go with it. It's okay.”",
-    plan: "The lighter fill is the plan: one piece at a time, six steps. A plan, not a promise about your sales.",
-    legend: { now: "in place now", plan: "built in six steps" },
+    plan: "The lighter fill is the plan: one piece at a time, four steps. A plan, not a promise about your sales.",
+    legend: { now: "in place now", plan: "built in four steps" },
     cta: "Plan my next two moves",
     solo: "Or do it on your own",
     peek: "In place when:",
@@ -643,8 +670,8 @@ export const SITE = {
     months: {
       title: "The next few months are coming either way.",
       same: { name: "Without a plan", line: "Same bio. Same price. Same “I should really…”" },
-      built: { name: "One move at a time", line: "Six steps: the four parts and a launch. Most people take about six weeks. Some are done in one. Each move looked at by a person." },
-      builtSolo: { name: "One move at a time", line: "Six steps: the four parts and a launch. Most people take about six weeks. Some are done in one. Checked off as you go." },
+      built: { name: "One move at a time", line: "Four steps and a launch. Most people take about six weeks. Some are done in one. Each move looked at by a person." },
+      builtSolo: { name: "One move at a time", line: "Four steps and a launch. Most people take about six weeks. Some are done in one. Checked off as you go." },
       fine: "That's the plan. What it earns is up to your market, and we won't pretend otherwise.",
     },
   },
@@ -656,7 +683,7 @@ export const SITE = {
     now: "Where it starts",
     week: "Step",
     weeks: "Step",
-    by: "In place after six steps",
+    by: "In place after four steps and a launch",
     foot: "Yours gets built on the call, around your actual business.",
   },
 
@@ -816,7 +843,7 @@ export const SITE = {
     strip: "bring the mess",
     pages: [
       { href: "/kit", label: "On your own" },
-      { href: "/first", label: "Not paid for it yet?" },
+      { href: "/first", label: "No paying customers yet?" },
     ],
     links: [
       { href: "/privacy", label: "Privacy" },

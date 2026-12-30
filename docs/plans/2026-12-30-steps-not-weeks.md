@@ -15,6 +15,28 @@ Build one phase at a time. Phase 1 is being built with this plan. The rest wait 
 7. **The front end should pull them in** like setting up a new phone: one question a screen, pictures over words, a short story for why the first move works, then signed up or on a call while they're still interested.
 8. **His side:** see a test customer (a game-film business), build his own course (lessons, exercises, quizzes, different things for different people), keep a knowledge base, keep a log of what he's said, run his own business through the same steps.
 
+## Correction, same day: four steps, and the front end has to teach
+
+The owner walked the front end again and corrected two things.
+
+**It is four steps, not six.** Messy Launch teaches four things: the work, money, meetings, awareness. "Six" was only ever the number of coaching calls. Everywhere now reads **four steps, then a launch**, at the member's pace. Read every "six steps" below as that. (Live.)
+
+**The front end named the problem but taught nothing.** His words: he got "that's an awareness problem", didn't care, and wouldn't have signed up. A visitor doesn't know the four things and shouldn't have to. What they need to feel is: I'm good at my craft, a business needs more than the craft, one piece of mine is missing, and it's costing me now.
+
+Built now:
+- **The mix-up bug.** Picking a different kind of work, a different note or the other door kept answers from the first one (real-estate lines on a food business). Each now starts clean.
+- **The switch** reads "I have paying customers / No paying customers yet".
+- **The result screen** says back what they tapped, names the problem in plain words (no "awareness problem"), says what it costs in their kind of work, and shows the four things in one picture: the one they have, the one that's leaking. One line says what Messy Launch is. The first move is labelled as a small taste.
+- **A free kickoff call** as an owner setting (Settings, under the offer). While it has a time in it, the sign-up reads "Get in early · save my seat" and names the time.
+
+Still to build, in this order (this replaces phases 2 and 3 below as the next work):
+1. **The taste, as a real mini-lesson.** After the result: one short lesson that teaches the idea the way he'd say it out loud (a drawn or avatar clip, under a minute), then the one small thing to do, then "did you do it?". Today the move card is a card; it should feel like the first five minutes of the course.
+2. **Follow-up.** Two or three short emails or texts after someone saves a seat: the taste again, a nudge, the call time. Needs a sending domain (emails) or stays manual texts. Gives him the reason to call: "I saw you went through it. What are you trying to fix?"
+3. **The swipe-through.** For someone who wants to understand before tapping: four or five full-screen cards (craft → the four things → the gap → how a step goes → what you get), pictures first, a line each.
+4. **Teaching voice.** Rewrite the lesson text in every step to sound like him talking to one person, and check each against a simple rule: one idea, one example from their kind of work, one thing to do.
+5. **Avatar walk-throughs.** A consistent presenter character and short walk-through videos made with his video tool. This spends his credits, so each batch gets a quote and his yes first.
+6. **The guarantee** on coaching: agree the one result they want on the first call; do the calls and the steps; if that result isn't reached, money back. The agreed goal gets written into their plan so both sides can see it.
+
 ## The principles (hold every screen to these)
 
 - Meet them where they are. Never the same plan twice.

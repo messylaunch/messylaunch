@@ -344,10 +344,10 @@ export function planState<T extends TaskRow, I>(
 // is the moment a client sees what they signed up for. The push runs two weeks.
 export const weeksFor = (piece: Piece) => (piece.key === LAUNCH.key ? 2 : 1);
 export const dueDays = (piece: Piece, week: number) => (piece.key === LAUNCH.key ? 14 : week === 1 ? 3 : 7);
-// What a move is called: the step it belongs to. Step 1 is the start card, the
-// four parts are steps 2 to 5, the push is step 6. Anything after is a play.
-export const STEPS = 6;
-export const weekLabel = (piece: Piece, week: number) => (piece.key === LAUNCH.key ? `Step ${STEPS}` : week < STEPS - 1 ? `Step ${week + 1}` : "Another play");
+// What a move is called: the step it belongs to. Four steps, one per part,
+// in course order. The push after them is the launch; anything later is a play.
+export const STEPS = 4;
+export const weekLabel = (piece: Piece, week: number) => (piece.key === LAUNCH.key ? "The launch" : week <= STEPS ? `Step ${week}` : "Another play");
 
 // `dated` is for a coached plan, where the coach keeps the pace. On your own
 // only the push carries a date (a push without an end isn't one).
@@ -388,12 +388,12 @@ export function mapRows(mode: PlanMode) {
           "Most advice starts with “get more attention.” We start from the work you already do well, then money, then meetings, then awareness.\n\nThat way, when more people do find you, there's one thing to buy, a price that pays, and a way to say yes.",
       },
       {
-        title: "One piece a week, for six weeks.",
+        title: "Four steps, one piece at a time.",
         type: "LESSON",
         content:
           mode === "SOLO"
-            ? "The work first, then money, then meetings, then awareness, then a two-week push. Every week runs the same way: four quick questions, pick one play, do its small steps, get it off your phone, check it against the list.\n\nSmall on purpose: a week you finish beats a month you plan."
-            : "The work first, then money, then meetings, then awareness, then a two-week push. Every week runs the same way: four quick questions, pick one play, do its small steps, turn in the proof. We write back with what worked, the one thing to fix, and the call.\n\nSmall on purpose: a week you finish beats a month you plan.",
+            ? "The work first, then money, then meetings, then awareness, then a two-week launch. Go at your pace. Every step runs the same way: four quick questions, pick one play, do its small steps, get it off your phone, check it against the list.\n\nSmall on purpose: a week you finish beats a month you plan."
+            : "The work first, then money, then meetings, then awareness, then a two-week launch. Go at your pace. Every step runs the same way: four quick questions, pick one play, do its small steps, turn in the proof. We write back with what worked, the one thing to fix, and the call.\n\nSmall on purpose: a week you finish beats a month you plan.",
       },
       {
         title: "Stuck for twenty minutes? Ask.",
@@ -410,10 +410,10 @@ export function mapRows(mode: PlanMode) {
 // "Week 3 of 6", and "round 2" once they're past the first six.
 // Where they are, in steps. No clock in it: the pace is theirs.
 export function weekOf(s: { stage: Part | "LAUNCH" | null; needsIntake?: boolean; launched?: boolean }) {
-  if (s.needsIntake) return `Step 1 of ${STEPS}`;
-  if (s.stage === "LAUNCH") return `Step ${STEPS} of ${STEPS}`;
-  if (s.stage) return `Step ${COURSE.indexOf(s.stage) + 2} of ${STEPS}`;
-  return s.launched ? `All ${STEPS} steps done` : "Past the six steps";
+  if (s.needsIntake) return "Before step one";
+  if (s.stage === "LAUNCH") return "The launch";
+  if (s.stage) return `Step ${COURSE.indexOf(s.stage) + 1} of ${STEPS}`;
+  return s.launched ? "Four steps and a launch, done" : "Past the four steps";
 }
 
 export function planSummary(s: { count: number; total: number; stage: Part | "LAUNCH" | null; needsIntake?: boolean; launched?: boolean }) {

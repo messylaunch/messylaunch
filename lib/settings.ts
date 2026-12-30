@@ -23,6 +23,7 @@ export const SETTING_KEYS = [
   "kitRefundDays", // "30", or empty for no refund line
   "kitPeriod", // "year" when the price is charged once a year; empty for one payment
   "kitNote", // one optional line under the price, in the owner's words
+  "kickoff", // when the free kickoff call is, in the owner's words ("Thursday, January 21 at 7pm Central"); empty hides it
   "coachPrice", // shown on the "with a coach" card; empty hides it
   "callsOpenUntil", // ISO time; instant calls are on until then
   "connectorOpen", // "1": members see "Use it inside Claude" on their plan
@@ -49,7 +50,7 @@ const EMPTY: Settings = {
   publicPhone: CALL.phone,
   bookingUrl: CALL.bookingUrl,
   videoUrl: "",
-  kit: { open: false, price: OFFER.solo.price, payUrl: "", refundDays: 0, yearly: false, note: "", auto: false },
+  kit: { open: false, price: OFFER.solo.price, payUrl: "", refundDays: 0, yearly: false, note: "", auto: false, kickoff: "" },
   coachPrice: OFFER.coach.price,
   callsOpenUntil: null,
   connector: false,
@@ -97,7 +98,7 @@ export const getSettings = cache(async (): Promise<Settings> => {
     bookingUrl: httpsUrl(v("bookingUrl")) || EMPTY.bookingUrl,
     videoUrl: httpsUrl(v("videoUrl")),
     // open only when there is a price to show AND somewhere to pay
-    kit: { open: v("kitOpen") === "1" && !!price && !!payUrl, price, payUrl, refundDays: refund > 0 && refund <= 365 ? refund : 0, yearly, note: v("kitNote"), auto: payConfigured() },
+    kit: { open: v("kitOpen") === "1" && !!price && !!payUrl, price, payUrl, refundDays: refund > 0 && refund <= 365 ? refund : 0, yearly, note: v("kitNote"), auto: payConfigured(), kickoff: v("kickoff") },
     coachPrice: v("coachPrice") || EMPTY.coachPrice,
     callsOpenUntil: until && !Number.isNaN(until.getTime()) ? until : null,
     connector: v("connectorOpen") === "1",
@@ -136,6 +137,6 @@ export function callerOf(s: Settings): Caller {
 
 // yearly: the price renews once a year. note: one line the owner typed, shown under the price as written.
 // auto: a payment can be checked on the spot, so paying lets them straight in (lib/pay.ts).
-export type KitOffer = { open: boolean; price: string; payUrl: string; refundDays: number; yearly: boolean; note: string; auto: boolean };
+export type KitOffer = { open: boolean; price: string; payUrl: string; refundDays: number; yearly: boolean; note: string; auto: boolean; kickoff: string };
 
 export const callsOpen = (s: Settings, now = Date.now()) => !!s.callsOpenUntil && s.callsOpenUntil.getTime() > now;

@@ -338,6 +338,7 @@ export function Experience({
     track("tap", doorKey);
     engaged();
     setNote(n);
+    setFirst(null);
     setAnswer(n.answer ?? "");
     go(n.answer ? "trade" : "ask");
   }
@@ -347,7 +348,29 @@ export function Experience({
     track("tap", doorKey);
     engaged();
     setFirst(n);
+    setNote(null);
+    setAnswer("");
     go("trade");
+  }
+
+  // The other reader: nothing picked for the first one carries over.
+  function chooseDoor(first: boolean) {
+    if (first === starter) return;
+    setStarter(first);
+    setNote(null);
+    setFirst(null);
+    setAnswer("");
+  }
+
+  // A different kind of work: the lines written for the last one don't fit it.
+  function chooseTrade(t: Trade) {
+    if (trade && trade.key !== t.key) {
+      setProfile({});
+      setQ(0);
+      setTyped("");
+    }
+    setTrade(t);
+    go("move");
   }
 
   function reset() {
@@ -584,10 +607,10 @@ export function Experience({
                 {/* one door, two kinds of reader */}
                 {SITE.first.open && (
                   <div className="who mt-4" role="group" aria-label={SITE.who.label}>
-                    <button type="button" aria-pressed={!starter} onClick={() => setStarter(false)}>
+                    <button type="button" aria-pressed={!starter} onClick={() => chooseDoor(false)}>
                       {SITE.who.running}
                     </button>
-                    <button type="button" aria-pressed={starter} onClick={() => setStarter(true)}>
+                    <button type="button" aria-pressed={starter} onClick={() => chooseDoor(true)}>
                       {SITE.who.starting}
                     </button>
                   </div>
@@ -716,10 +739,7 @@ export function Experience({
                     key={t.key}
                     type="button"
                     className="opt"
-                    onClick={() => {
-                      setTrade(t);
-                      go("move");
-                    }}
+                    onClick={() => chooseTrade(t)}
                   >
                     {t.label}
                   </button>
@@ -731,6 +751,9 @@ export function Experience({
           {step === "move" && move && verdict && (
             <div key="move" className="mess-panel">
               {topBar}
+              <p className="mb-2 text-[0.98rem] font-semibold text-ink/75">
+                {SITE.frame.said}: <span className="text-ink">{starter ? first?.text : note?.text}</span> · {trade?.label}
+              </p>
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(1.9rem,7.6vw,3rem)] leading-[1.02]`}>
                 {verdict.before}
                 <span className="mess-word">
@@ -739,7 +762,28 @@ export function Experience({
                 </span>
                 {verdict.after}
               </h2>
-              <p className="mb-7 mt-3 max-w-md text-[1.05rem] leading-snug text-ink/80">{starter ? first?.line : note?.line}</p>
+              <p className="mt-3 max-w-md text-[1.05rem] leading-snug text-ink/80">{part && trade ? SITE.frame.pain[part](trade) : starter ? first?.line : note?.line}</p>
+
+              {/* what Messy Launch is, in one look: four things, and which one is theirs */}
+              {part && (
+                <div className="frame mb-7 mt-6">
+                  <p className="eyebrow">{SITE.frame.title}</p>
+                  <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {SITE.frame.parts.map((p, i) => {
+                      const gap = p.key === part;
+                      const have = !gap && p.key === "WORK" && !starter;
+                      return (
+                        <li key={p.key} data-gap={gap || undefined} data-have={have || undefined}>
+                          <span className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.2em] opacity-70">{i + 1}</span>
+                          <span className="block font-display text-lg font-extrabold leading-tight">{p.name}</span>
+                          <span className="mt-0.5 block text-[0.8rem] leading-snug opacity-80">{gap ? SITE.frame.gap : have ? SITE.frame.have : p.line}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <p className="mt-3 max-w-xl text-[0.95rem] leading-snug text-ink/80">{SITE.frame.line}</p>
+                </div>
+              )}
               {moveCard}
               {starter && firstPiece?.first && <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/75">{firstPiece.first}</p>}
 
@@ -914,7 +958,7 @@ export function Experience({
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <button type="button" className="btn btn-primary btn-big justify-center" onClick={() => toForm("kit")}>
-                  {offer?.open ? SITE.offer.solo(offer.price) : SITE.offer.closed} <span aria-hidden>→</span>
+                  {offer?.open ? SITE.offer.solo(offer.price) : offer?.kickoff ? SITE.offer.early : SITE.offer.closed} <span aria-hidden>→</span>
                 </button>
                 {!starter && (
                   <button type="button" className="btn btn-ghost btn-big justify-center" onClick={() => toForm("call")}>
@@ -927,7 +971,7 @@ export function Experience({
                   {SITE.offer.save}
                 </button>
               ) : (
-                <p className="mt-3 max-w-xl text-sm text-ink/75">{SITE.offer.closedNote}</p>
+                <p className="mt-3 max-w-xl text-sm text-ink/75">{offer?.kickoff ? SITE.offer.kickoff(offer.kickoff) : SITE.offer.closedNote}</p>
               )}
               <p className="mt-6 max-w-xl text-sm leading-relaxed text-ink/65">{ROAD.fine}</p>
             </div>
@@ -962,7 +1006,7 @@ export function Experience({
               <h2 ref={headRef} tabIndex={-1} className={`${h2} text-[clamp(2.2rem,9vw,4rem)] leading-[0.98]`}>
                 {ask === "save" ? SITE.offer.saveTitle : kit ? SITE.kit.title : SITE.call.title}
               </h2>
-              <p className="mt-3 text-lg text-ink/80">{ask === "save" ? SITE.offer.saveSub : kit ? SITE.kit.sub : SITE.call.sub}</p>
+              <p className="mt-3 text-lg text-ink/80">{ask === "save" ? SITE.offer.saveSub : kit ? (offer?.kickoff && !offer.open ? SITE.offer.kickoff(offer.kickoff) : SITE.kit.sub) : SITE.call.sub}</p>
 
               {caller.name && (
                 <div className="mt-5 flex items-center gap-3">

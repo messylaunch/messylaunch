@@ -36,7 +36,7 @@ export function readKey(req: Request): string {
 
 export const SERVER = { name: "messylaunch-plan", title: "MessyLaunch · my plan", version: "1.0.0" };
 export const INSTRUCTIONS =
-  "Reads one member's own six-step business plan on MessyLaunch and saves their daily check-in. Everything it returns is that member's own plan. The questions for each step, picking a play and turning work in happen in the app.";
+  "Reads one member's own four-step business plan on MessyLaunch and saves their daily check-in. Everything it returns is that member's own plan. The questions for each step, picking a play and turning work in happen in the app.";
 
 const none = { type: "object", properties: {}, additionalProperties: false } as const;
 
@@ -119,7 +119,7 @@ const STATUS: Record<string, string> = {
 function planText(m: Member): string {
   const s = m.state;
   const plan = s.plan;
-  const out: string[] = [`${named(m)} · six-step plan at their own pace, ${plan.mode === "COACHED" ? "with a coach" : "on their own"}.`];
+  const out: string[] = [`${named(m)} · four-step plan at their own pace, ${plan.mode === "COACHED" ? "with a coach" : "on their own"}.`];
   if (s.needsIntake) {
     out.push("They haven't started yet. The first step is in the app: what they want from this, and their day of the week.", `Open the plan: ${planUrl(m)}`);
     return out.join("\n");

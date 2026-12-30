@@ -22,7 +22,7 @@ export const CLIPS = {
       { art: "page", say: "Then your business goes on one page. Four parts, in your words." },
       { art: "raise", say: "Each part has a tiny lesson. Like: $20 more on a $100 job doubles what you keep.", ms: 6200 },
       { art: "send", say: "Then one move at a time. Small enough to do from your phone." },
-      { art: "weeks", say: "Six steps: the work, money, meetings, awareness, then a launch. Your pace." },
+      { art: "weeks", say: "Four steps: the work, money, meetings, awareness. Then a launch. Your pace." },
       { art: "roads", say: "Same business, four months on. One version still a mess. One isn't.", ms: 5600 },
     ],
   },

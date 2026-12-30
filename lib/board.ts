@@ -1079,8 +1079,8 @@ export function viewExample(e: Example, weeks: number, open = 3): ExampleView {
   const plan = planFor(e.intake, weeks);
   const before = placedFor(e.intake);
   const after = new Set([...before, ...plan.map((w) => w.piece.key)]);
-  // steps, not weeks: the start card is step 1, so the first move is step 2
-  const label = (w: PlannedWeek) => `Step ${Math.min(w.week + 1, 6)}`;
+  // steps, not weeks: one per part, then the launch
+  const label = (w: PlannedWeek) => (w.week <= 4 ? `Step ${w.week}` : "The launch");
   return {
     key: e.key,
     title: e.title,

@@ -62,7 +62,7 @@ export default async function ClientPortal({ params }: { params: Promise<{ clien
                 ? "Pick your next play."
                 : "Every piece is in place.";
         const sub = state.needsIntake
-          ? "What you want from this, and the day you'll work on it. Then step two."
+          ? "What you want from this, and the day you'll work on it. Then step one."
           : cur
             ? cur.task.status === "SUBMITTED"
               ? "It's with your coach. You'll hear what worked, one thing to fix, and the call."

@@ -80,14 +80,14 @@ export function PlanView({ projectId, state, coach, clientId, first }: Shared & 
         <RocketGauge counts={counts} totals={totals} lit={state.launched} className="mx-auto h-52 w-auto sm:h-60" title={`${state.count} of ${state.total} pieces in place`} />
         <div>
           <p className="eyebrow">
-            {state.needsIntake ? "Step 1 of 6" : weekOf(state)} · {solo ? OFFER.solo.name : OFFER.coach.name}
+            {state.needsIntake ? "Before step one" : weekOf(state)} · {solo ? OFFER.solo.name : OFFER.coach.name}
           </p>
           <h2 className="mt-2 font-display text-[clamp(1.9rem,6vw,2.8rem)] font-extrabold leading-[1.02] tracking-tight text-ink">
-            {state.needsIntake ? "Six steps. One small move at a time." : `${state.count} of ${state.total} in place.`}
+            {state.needsIntake ? "Four steps. One small move at a time." : `${state.count} of ${state.total} in place.`}
           </h2>
           <p className="mt-2 text-sub">
             {state.needsIntake
-              ? "Start, the work, money, meetings, awareness, then a two-week push. Each step: four quick questions, then one play you pick. Go at your pace."
+              ? "The work, money, meetings, awareness. Then a two-week launch. Each step: four quick questions, then one play you pick. Go at your pace."
               : builtHere > 0
                 ? `${coach ? first : "You"} started with ${state.had}. ${builtHere} built here so far.`
                 : `${coach ? first : "You"} started with ${state.had}. The rest get built one at a time.`}
@@ -514,7 +514,7 @@ function PickNext({ projectId, state, coach, first, solo }: Shared & { solo: boo
 
       {state.lookBack && (
         <div className="card !border-accent/50 p-5 sm:p-7">
-          <p className="eyebrow">Six steps done · look back</p>
+          <p className="eyebrow">Four steps and a launch · look back</p>
           <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-ink">
             {state.had} in place then. {state.count} now.
           </h2>

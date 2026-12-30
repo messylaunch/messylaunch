@@ -894,7 +894,28 @@ button.scrap:active { transform: rotate(0deg) scale(0.98); }
 .who button[aria-pressed="true"] { background: var(--scrap); color: var(--scrap-ink); }
 .who button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* two roads: if nothing changes / one move a week */
+/* the four things, on the result screen: which they have, which is leaking */
+.frame {
+  padding: 1rem 1rem 1.1rem;
+  border-radius: 1.1rem;
+  border: 1.5px solid color-mix(in oklab, var(--ink) 18%, transparent);
+  background: color-mix(in oklab, var(--ink) 5%, var(--card2));
+}
+.frame li {
+  padding: 0.6rem 0.7rem 0.7rem;
+  border-radius: 0.8rem;
+  border: 1.5px solid color-mix(in oklab, var(--ink) 16%, transparent);
+  color: var(--sub);
+}
+.frame li[data-have] { border-color: color-mix(in oklab, var(--ok) 60%, transparent); color: var(--ink); }
+.frame li[data-gap] {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 16%, var(--card2));
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--accent);
+}
+
+/* two roads: if nothing changes / one move at a time */
 .road {
   position: relative;
   padding: 0.9rem 1rem 1rem;

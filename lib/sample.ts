@@ -23,9 +23,9 @@ export const isSample = (email: string | null | undefined) => !!email && email.e
 // How far along the sample is: weeks already in place, and whether a move is under way.
 export const MOMENTS = [
   { key: "start", label: "Day one", line: "the start card", built: 0, begun: false, picking: false, move: false },
-  { key: "pick", label: "Step two", line: "picking a play", built: 0, begun: true, picking: true, move: false },
-  { key: "week3", label: "Step four", line: "the next questions", built: 2, begun: true, picking: false, move: false },
-  { key: "push", label: "Step six", line: "a move under way", built: 4, begun: true, picking: true, move: true },
+  { key: "pick", label: "Step one", line: "picking a play", built: 0, begun: true, picking: true, move: false },
+  { key: "week3", label: "Step three", line: "the next questions", built: 2, begun: true, picking: false, move: false },
+  { key: "push", label: "The launch", line: "a move under way", built: 4, begun: true, picking: true, move: true },
 ] as const;
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];

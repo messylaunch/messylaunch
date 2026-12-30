@@ -88,10 +88,10 @@ export default async function NewClient({
           <span className={label}>Start them on</span>
           <select name="start" defaultValue={v("start") || "COACHED"} className="input">
             <option value="COACHED">
-              The six-step plan, {OFFER.coach.name.toLowerCase()} (you review each move)
+              The four-step plan, {OFFER.coach.name.toLowerCase()} (you review each move)
             </option>
             <option value="SOLO">
-              The six-step plan, {OFFER.solo.name.toLowerCase()} (platform only, no reviews)
+              The four-step plan, {OFFER.solo.name.toLowerCase()} (platform only, no reviews)
             </option>
             <option value="NONE">Nothing yet</option>
           </select>
