@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { TaskCard } from "@/components/TaskCard";
 import { daysSince, fmtDate, isOverdue } from "@/lib/meta";
 import { planState, weekLabel, weekOf } from "@/lib/plan";
+import { SampleCard } from "@/components/admin/SampleCard";
+import { isSample } from "@/lib/sample";
 
 export const dynamic = "force-dynamic";
 
@@ -73,12 +75,17 @@ export default async function AdminDashboard() {
   const reviewTasks = needsReview.filter((t) => !t.pieceKey);
   const waiting = waitingOnClients.filter((t) => !t.pieceKey);
 
+  const anyReal = planProjects.some((p) => !isSample(p.business.client.user.email));
+
   return (
     <div className="mx-auto max-w-5xl space-y-10">
       <div>
         <h1 className="font-display text-3xl font-black text-ink">Mission Control 🎛️</h1>
         <p className="mt-1 text-sub">Everything that needs your attention, across every project.</p>
       </div>
+
+      {/* nobody real on a plan yet: lead with "see what a member sees" */}
+      {!anyReal && <SampleCard first />}
 
       {onPlan.length > 0 && (
         <section>
@@ -199,6 +206,8 @@ export default async function AdminDashboard() {
           ))}
         </div>
       </section>
+
+      {anyReal && <SampleCard first={false} />}
     </div>
   );
 }

@@ -5,6 +5,9 @@ import { Rocket, Wordmark } from "@/components/Logo";
 import { ThemeToggle } from "@/components/Theme";
 import { NotificationBell } from "@/components/NotificationBell";
 import { TalkNow } from "@/components/call/TalkNow";
+import { db } from "@/lib/db";
+import { isSample } from "@/lib/sample";
+import { SampleBanner } from "@/components/admin/SampleBanner";
 
 export default async function PortalLayout({
   children,
@@ -15,6 +18,8 @@ export default async function PortalLayout({
 }) {
   const { clientId } = await params;
   const viewer = await requireClientAccess(clientId);
+  // the owner looking at the sample client: say so on every screen
+  const sample = viewer.role === "ADMIN" && isSample((await db.client.findUnique({ where: { id: clientId }, select: { user: { select: { email: true } } } }))?.user.email);
 
   return (
     <>
@@ -41,6 +46,7 @@ export default async function PortalLayout({
           </div>
         </div>
       </header>
+      {sample && <SampleBanner />}
       {children}
       {/* a client can ask for a call right now, whenever their coach has calls switched on */}
       {viewer.role === "CLIENT" && <TalkNow mode="portal" knownName={viewer.name} knownPhone={viewer.client?.phone ?? ""} />}

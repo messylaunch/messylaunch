@@ -6,10 +6,12 @@ import { db } from "./db";
 import { notify, projectParties } from "./notify";
 import { INVITE_TOKEN_DAYS, appBaseUrl, getSessionUser, hashToken, newRawToken } from "./auth";
 import { sendLoginEmail } from "./mail";
-import { OFFER, findTrade } from "./site";
+import { findTrade } from "./site";
 import { ALL_KEYS, LAUNCH, PART_NAME, findPiece, launchReady, tradeOrOther } from "./board";
-import { RULES, findDrive, findLesson, readAnswer, readSaved } from "./course";
-import { intakeFrom, mapRows, newPlan, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
+import { createPlanProject } from "./plan-store";
+import { buildSample, isSample, removeSamples } from "./sample";
+import { RULES, findDrive, findLesson, readAnswer } from "./course";
+import { intakeFrom, planState, readPlan, weekLabel, weekRows, type PlanMode } from "./plan";
 import { fmtDate } from "./meta";
 
 function revalidateAll() {
@@ -32,6 +34,10 @@ async function requireParticipant(projectId: string) {
   const parties = await projectParties(projectId);
   if (!parties) throw new Error("Project not found");
   if (user.id !== parties.adminId && user.id !== parties.clientUserId) redirect("/portal");
+  // The sample client (lib/sample.ts) has nobody behind it: the owner plays it.
+  // So on a sample, what the owner taps counts as the client's own tap.
+  const them = parties.project.business.client.user;
+  if (user.id === parties.adminId && isSample(them.email)) return { user: { ...user, id: them.id, name: them.name, role: "CLIENT" }, parties };
   return { user, parties };
 }
 
@@ -372,38 +378,6 @@ async function loadPlan(projectId: string) {
   return project && state ? { project, state } : null;
 }
 
-// One plan per business. Returns the plan's project (the existing one if there is one).
-async function createPlanProject(businessId: string, mode: PlanMode, seed: { have?: string[]; starting?: boolean; answers?: unknown } = {}) {
-  const business = await db.business.findUnique({ where: { id: businessId }, include: { projects: true } });
-  if (!business) return null;
-  const existing = business.projects.find((p) => p.plan !== null);
-  if (existing) return existing;
-
-  let slug = `${business.slug}-plan`;
-  for (let i = 2; await db.project.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${business.slug}-plan-${i}`;
-
-  const map = mapRows(mode);
-  return db.project.create({
-    data: {
-      businessId,
-      slug,
-      title: `${OFFER.weeks}-week plan`,
-      description: "One piece a week: pick it, do the small steps, turn it in, get it looked at. Then the next one.",
-      status: "ACTIVE",
-      dueDate: new Date(Date.now() + OFFER.weeks * 7 * 24 * 60 * 60 * 1000),
-      plan: {
-        ...newPlan(mode, business.trade),
-        // only our own piece keys, whatever was passed in
-        have: (seed.have ?? []).filter((k) => ALL_KEYS.includes(k)),
-        ...(seed.starting ? { door: "starting" as const } : {}),
-        // level one from the site: their why and the first lines of their page
-        ...readSaved(seed.answers, seed.starting ? "starting" : "running", tradeOrOther(business.trade)),
-      },
-      sections: { create: { ...map.section, items: { create: map.items } } },
-    },
-  });
-}
-
 // Mission Control: start a client on the board.
 export async function startPlan(formData: FormData) {
   const user = await currentUser();
@@ -722,4 +696,24 @@ export async function markNotificationsRead() {
     where: { userId: user.id, readAt: null },
   });
   revalidateAll();
+}
+
+// --- The sample client: how the owner sees what a member sees ---
+
+// Mission Control: make (or remake) the sample client and open their plan.
+export async function makeSample(formData: FormData) {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+  const made = await buildSample(String(formData.get("trade") ?? ""), formData.get("door") === "starting" ? "starting" : "running", String(formData.get("moment") ?? ""));
+  revalidateAll();
+  redirect(made ? `/portal/${made.clientId}/projects/${made.slug}` : "/admin");
+}
+
+// Mission Control: take the sample away again.
+export async function removeSample() {
+  const user = await currentUser();
+  if (user.role !== "ADMIN") redirect("/portal");
+  await removeSamples();
+  revalidateAll();
+  redirect("/admin");
 }

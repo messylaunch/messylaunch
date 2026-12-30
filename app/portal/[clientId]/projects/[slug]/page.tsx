@@ -8,6 +8,7 @@ import { ProjectPulse } from "@/components/ProjectPulse";
 import { PlanView } from "@/components/plan/PlanView";
 import { planState } from "@/lib/plan";
 import { requireUser } from "@/lib/auth";
+import { isSample } from "@/lib/sample";
 import { fmtDate } from "@/lib/meta";
 import { getLessonProgress, viewItem, loadProject } from "@/lib/progress";
 
@@ -32,7 +33,8 @@ export default async function PortalProject({
   // stay out of the plain to-do lists and the folder view below.
   const plan = planState(project.plan, sections, project.tasks);
   if (plan) {
-    const coach = viewer.role === "ADMIN";
+    // on the sample client the owner sees (and taps) what a member would
+    const coach = viewer.role === "ADMIN" && !isSample(project.business.client.user.email);
     const first = project.business.client.user.name.split(" ")[0];
     const extraTasks = project.tasks.filter((t) => !t.pieceKey);
     const extraSections = sections.filter((s) => !s.pieceKey);
